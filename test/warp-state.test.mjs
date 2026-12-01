@@ -11,8 +11,10 @@ test('manual warp state keeps event pools separate and source metadata explicit'
   const root = await mkdtemp(join(tmpdir(), 'hsr-warp-'));
   try {
     assert.deepEqual((await readWarpState(root, scanner)).pools, {});
-    await saveManualWarpPool(root, scanner, 'character', { pity: 64, guarantee: 'yes' });
-    await saveManualWarpPool(root, scanner, 'lightCone', { pity: 36, guarantee: 'unknown' });
+    await Promise.all([
+      saveManualWarpPool(root, scanner, 'character', { pity: 64, guarantee: 'yes' }),
+      saveManualWarpPool(root, scanner, 'lightCone', { pity: 36, guarantee: 'unknown' }),
+    ]);
     const data = await readWarpState(root, scanner);
     assert.equal(data.pools.character.pity, 64);
     assert.equal(data.pools.character.guarantee, 'yes');
@@ -22,6 +24,14 @@ test('manual warp state keeps event pools separate and source metadata explicit'
     assert.ok(data.pools.character.recordedAt);
     const filename = (await readdir(join(root, '.local-data', 'account')))[0];
     assert.ok(!filename.includes(String(scanner.metadata.uid)));
+    await Promise.all([
+      clearManualWarpPool(root, scanner, 'character'),
+      saveManualWarpPool(root, scanner, 'standard', { pity: 12 }),
+    ]);
+    const updated = await readWarpState(root, scanner);
+    assert.equal(updated.pools.character, undefined);
+    assert.equal(updated.pools.standard.pity, 12);
+    assert.equal(updated.pools.lightCone.pity, 36);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

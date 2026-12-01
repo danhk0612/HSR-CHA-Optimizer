@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
 
 // Explicitly user-recorded only; do not infer pity/guarantee from inventory ownership.
 export const WARP_POOLS = {
@@ -33,10 +33,29 @@ export async function readWarpState(root, scanner) {
   }
 }
 
-async function writeWarpState(root, scanner, data) {
-  const dir = resolve(root, '.local-data', 'account');
-  await mkdir(dir, { recursive: true });
-  await writeFile(location(root, scanner), JSON.stringify(data, null, 2), 'utf8');
+const pendingUpdates = new Map();
+
+async function updateWarpState(root, scanner, update) {
+  const path = location(root, scanner);
+  const previous = pendingUpdates.get(path) ?? Promise.resolve();
+  const current = previous.catch(() => {}).then(async () => {
+    const data = await readWarpState(root, scanner);
+    if (!update(data.pools)) return;
+    await mkdir(dirname(path), { recursive: true });
+    const temporary = path + '.' + process.pid + '.tmp';
+    try {
+      await writeFile(temporary, JSON.stringify(data, null, 2), 'utf8');
+      await rename(temporary, path);
+    } finally {
+      await rm(temporary, { force: true });
+    }
+  });
+  pendingUpdates.set(path, current);
+  try {
+    await current;
+  } finally {
+    if (pendingUpdates.get(path) === current) pendingUpdates.delete(path);
+  }
 }
 
 export async function saveManualWarpPool(root, scanner, name, input) {
@@ -54,18 +73,20 @@ export async function saveManualWarpPool(root, scanner, name, input) {
     pity,
     ...(spec.guarantee ? { guarantee } : {}),
   };
-  const data = await readWarpState(root, scanner);
-  data.pools[name] = record;
-  await writeWarpState(root, scanner, data);
+  await updateWarpState(root, scanner, pools => {
+    pools[name] = record;
+    return true;
+  });
   return record;
 }
 
 export async function clearManualWarpPool(root, scanner, name) {
   if (!WARP_POOLS[name]) throw new Error('지원하지 않는 워프 종류입니다.');
-  const data = await readWarpState(root, scanner);
-  if (data.pools[name]) {
-    delete data.pools[name];
-    await writeWarpState(root, scanner, data);
-  }
+  if (!scanner?.metadata?.uid) return true;
+  await updateWarpState(root, scanner, pools => {
+    if (!pools[name]) return false;
+    delete pools[name];
+    return true;
+  });
   return true;
 }

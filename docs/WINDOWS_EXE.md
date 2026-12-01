@@ -1,6 +1,10 @@
 # Windows 독립 실행 파일 (Portable EXE)
 
-## GitHub 시험 배포 (v0.1.10)
+## GitHub 시험 배포 (v0.1.11)
+
+[Windows x64 Portable EXE](https://github.com/danhk0612/HSR-CHA-Optimizer/releases/tag/v0.1.11) · [변경 사항](RELEASE_NOTES_0.1.11.md)
+
+## 이전 시험 배포 (v0.1.10)
 
 - [v0.1.10 Release 페이지](https://github.com/danhk0612/HSR-CHA-Optimizer/releases/tag/v0.1.10) — Windows x64 Portable EXE 다운로드
 - 파일명: `HSR-CHA-Optimizer-0.1.10-portable.exe` (110,346,138바이트, 코드 서명 없음)
@@ -30,7 +34,7 @@ npm run verify:local-win
 
 완료되면 아래 파일이 생성됩니다.
 
-`dist/HSR-CHA-Optimizer-0.1.10-portable.exe`
+`dist/HSR-CHA-Optimizer-0.1.11-portable.exe`
 
 **0.1.9는 사용자 Windows에서 90건 단위 테스트·실계정 75/445/2649·EXE 빌드·Electron 실행을 검증했습니다.** 0.1.10의 `verify:local-win`은 **97건 테스트 → 기존 실제 계정 정적 검증 → EXE 빌드 → 가상 계정 GUI 조작 검사 → 실제 로컬 계정 GUI 조작 및 JSON/Markdown/HTML 임시 저장 검사** 순서입니다. GitHub Actions에서는 개인 파일을 읽지 않는 `verify:win`을 사용합니다. 원본 게임 데이터와 계정 자료는 그대로 유지됩니다.
 
