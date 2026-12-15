@@ -24,6 +24,31 @@ function file(root, scanner) {
   return resolve(root, '.local-data', 'account', 'character-stats' + suffix + '.json');
 }
 
+// Compare with the equipment in the local scan when the observation was saved.
+function equipmentHash(scanner, id) {
+  if (!Array.isArray(scanner?.light_cones) || !Array.isArray(scanner?.relics)) return null;
+  const items = [...scanner.light_cones,...scanner.relics]
+    .filter(x => String(x.location) === id)
+    .map(x => JSON.stringify([x.id,x.set_id,x.slot,x._uid,x.level,x.ascension,x.superimposition,x.mainstat,x.substats]))
+    .sort();
+  return createHash('sha256').update(JSON.stringify(items)).digest('hex');
+}
+
+export async function observedStats(root, scanner) {
+  if (!scanner.metadata?.uid) return { schemaVersion:FORMAT, characters:{} };
+  const data = await readCharacterStats(root, scanner);
+  for (const [id, entry] of Object.entries(data.characters)) {
+    const current = equipmentHash(scanner,id);
+    for (const record of [entry.manual,entry.showcase]) {
+      if (!record) continue;
+      record.sameEquipmentAsLocalScanAtEntry = current && record.equipmentHash
+        ? current === record.equipmentHash : null;
+      delete record.equipmentHash;
+    }
+  }
+  return data;
+}
+
 export async function readCharacterStats(root = process.cwd(), scanner = null) {
   let data;
   try { data = JSON.parse(await readFile(file(root, scanner), 'utf8')); }
@@ -61,6 +86,7 @@ export async function saveManualCharacterStats(root, scanner, id, values) {
   data.characters[key] ??= {};
   data.characters[key].manual = {
     source: 'game-character-screen-manual',
+    equipmentHash: equipmentHash(scanner,key),
     recordedAt: new Date().toISOString(),
     values: cleaned,
   };
@@ -126,6 +152,7 @@ export async function importMihomoParsed(root, scanner, input, importedAt = new 
     if (!attributes.length) throw new Error('공개 전시의 기초 능력치 정보가 비어 있습니다.');
     parsed.set(key, {
       source: 'mihomo-parsed-local-file',
+      equipmentHash: equipmentHash(scanner,key),
       importedAt,
       originalCaptureTimeKnown: false,
       ...(Number.isInteger(char.level) ? { levelAtImport: char.level } : {}),

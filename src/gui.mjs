@@ -1,28 +1,11 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { loadAccountData } from './account-files.mjs';
-import { readCharacterStats } from './character-stats.mjs';
-import { readWarpState } from './warp-state.mjs';
-import { readAnalysisPreferences, saveAnalysisPreferences } from './analysis-preferences.mjs';
-import { buildFullAccountReport } from './full-account-export.mjs';
-import { buildInventoryCatalog, selectInventoryForExport, formatSelectedInventory } from './inventory-explorer.mjs';
+import { getDesktopState, getInventoryCatalog, exportSelectedInventory, saveAccountAnalysisPreferences } from './desktop-service.mjs';
 
 // Local-only browser view: no server outside 127.0.0.1 and no AI API calls.
-const data = await loadAccountData();
+const root = process.cwd();
 const html = await readFile(join(process.cwd(), 'public', 'index.html'), 'utf8');
-
-async function getReport() {
-  const [characterStats, manualWarpState, analysis] = await Promise.all([
-    readCharacterStats(process.cwd(), data.scanner),
-    readWarpState(process.cwd(), data.scanner),
-    readAnalysisPreferences(process.cwd(), data.scanner),
-  ]);
-  return buildFullAccountReport(data.scanner, data.tables, data.manifest, {
-    importedAt: data.imported.importedAt,
-    characterStats, manualWarpState, analysisPreferences: analysis.text,
-  });
-}
 
 async function receiveJson(request, maximum = 524288) {
   const chunks = [];
@@ -41,27 +24,26 @@ const server = createServer(async (req, res) => {
     res.end(html);
     return;
   }
+  if (req.method === 'GET' && req.url === '/purpose.mjs') {
+    res.writeHead(200, { 'Content-Type':'text/javascript' });
+    res.end(await readFile(join(root,'public','purpose.mjs')));
+    return;
+  }
   try {
     if (req.method === 'GET' && req.url === '/api/state') {
-      const prefs = await readAnalysisPreferences(process.cwd(), data.scanner);
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({
-        ready: true, version: data.manifest.version,
-        importedAt: data.imported.importedAt,
-        analysisPreferences: prefs,
-      }));
+      res.writeHead(200, { 'Content-Type':'application/json', 'Cache-Control':'no-store' });
+      res.end(JSON.stringify(await getDesktopState(root)));
       return;
     }
     if (req.method === 'GET' && req.url === '/api/inventory/catalog') {
-      const catalog = buildInventoryCatalog(await getReport());
+      const catalog = await getInventoryCatalog(root);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(catalog));
       return;
     }
     if (req.method === 'POST' && req.url === '/api/inventory/export') {
       const options = await receiveJson(req);
-      const result = formatSelectedInventory(
-        selectInventoryForExport(await getReport(), options), options.format);
+      const result = await exportSelectedInventory(root, options);
       res.writeHead(200, {
         'Content-Type': (options.format === 'html' ? 'text/html' : 'text/plain') + '; charset=utf-8',
         'Cache-Control': 'no-store',
@@ -70,8 +52,8 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method === 'POST' && req.url === '/api/preferences') {
-      const body = await receiveJson(req, 8192);
-      const prefs = await saveAnalysisPreferences(process.cwd(), data.scanner, body.text);
+      const body = await receiveJson(req, 16384);
+      const prefs = await saveAccountAnalysisPreferences(root, body.text);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(prefs));
       return;

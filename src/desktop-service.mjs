@@ -1,3 +1,5 @@
+import { readWarpHistory } from './warp-history.mjs';
+import { exportPurpose } from './purpose-export.mjs';
 import { access, readFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { loadAccountData } from './account-files.mjs';
@@ -6,12 +8,12 @@ import { buildCandidateFilterOptions } from './relic-filters.mjs';
 import { exportPublicData } from './public-data-files.mjs';
 import { readEnemyIndex, syncEnemyData } from './enemy-files.mjs';
 import { buildFullAccountReport, buildFullAccountBundle } from './full-account-export.mjs';
-import { buildInventoryCatalog, selectInventoryForExport, formatSelectedInventory } from './inventory-explorer.mjs';
+import { buildInventoryCatalog } from './inventory-explorer.mjs';
 import { readAnalysisPreferences, saveAnalysisPreferences } from './analysis-preferences.mjs';
 import { readLatestGameChangeReport } from './game-changes.mjs';
 import { compareCharacterSheet } from './stat-comparison.mjs';
 import { WARP_POOLS, readWarpState, saveManualWarpPool, clearManualWarpPool } from './warp-state.mjs';
-import { readCharacterStats, getCharacterStatsSummary, MANUAL_STAT_FIELDS,
+import { observedStats, getCharacterStatsSummary, MANUAL_STAT_FIELDS,
   saveManualCharacterStats, clearManualCharacterStats, importMihomoParsed } from './character-stats.mjs';
 
 async function hasFile(path) {
@@ -48,12 +50,15 @@ export async function getDesktopState(root) {
   };
   if (!gameReady || !accountReady) return empty;
   const data = await loadAccountData(root);
-  const sheet = await readCharacterStats(root, data.scanner);
+  const missing = [['characters','캐릭터'],['light_cones','광추'],['relics','유물']]
+    .filter(([key])=>!Array.isArray(data.scanner[key])).map(([,label])=>label);
+  if (missing.length) return { ...empty, partial:missing };
+  const sheet = await observedStats(root, data.scanner);
   const warpState = await readWarpState(root, data.scanner);
   const analysisPreferences = await readAnalysisPreferences(root, data.scanner);
   return {
     ...empty,
-    ready: true,
+    ready: true, identified:!!data.scanner.metadata?.uid, automatic:!!data.imported.automatic,
     version: data.manifest.version,
     importedAt: data.imported.importedAt,
     characters: (data.scanner.characters ?? []).map(owned => ({
@@ -72,13 +77,13 @@ export async function getDesktopState(root) {
         .map(item => [String(item.id), compareCharacterSheet(sheet.characters[String(item.id)], item)])
         .filter(([, comparison]) => comparison !== null)),
     characterStatsSummary: getCharacterStatsSummary(sheet),
-    warpState, analysisPreferences,
+    warpState, warpHistory:await readWarpHistory(root,data,false), analysisPreferences,
   };
 }
 
 export async function exportDesktopReport(root, request) {
   const data = await loadAccountData(root);
-  const sheet = await readCharacterStats(root, data.scanner);
+  const sheet = await observedStats(root, data.scanner);
   const warp = await readWarpState(root, data.scanner);
   const report = buildAiReport(data.scanner, data.tables, data.manifest, {
     characterIds: request.characterIds,
@@ -99,11 +104,13 @@ export async function exportDesktopReport(root, request) {
 
 export async function saveManualSheet(root, id, values) {
   const { scanner } = await loadAccountData(root);
+  if (!scanner.metadata?.uid) throw Error('계정 확인 필요');
   return saveManualCharacterStats(root, scanner, id, values);
 }
 
 export async function clearManualSheet(root, id) {
   const { scanner } = await loadAccountData(root);
+  if (!scanner.metadata?.uid) throw Error('계정 확인 필요');
   return clearManualCharacterStats(root, scanner, id);
 }
 
@@ -131,17 +138,25 @@ export async function clearWarpPool(root, name) {
   return clearManualWarpPool(root, scanner, name);
 }
 
-export async function buildFullAccountForDesktop(root) {
-  const data = await loadAccountData(root);
+export async function buildFullAccountForDesktop(root, data) {
+  data ??= await loadAccountData(root);
   const [characterStats, manualWarpState, preferences] = await Promise.all([
-    readCharacterStats(root, data.scanner),
+    observedStats(root, data.scanner),
     readWarpState(root, data.scanner),
     readAnalysisPreferences(root, data.scanner),
   ]);
-  return buildFullAccountReport(data.scanner, data.tables, data.manifest, {
+  const report = buildFullAccountReport(data.scanner, data.tables, data.manifest, {
     importedAt: data.imported.importedAt,
     characterStats, manualWarpState, analysisPreferences: preferences.text,
   });
+  const history = await readWarpHistory(root,data);
+  if (history) report.resources.warpHistory = history;
+  const scanTime = data.scanner.metadata?.scannedAt ?? data.scanner.scanned_at;
+  report.metadata.scannedAt = typeof scanTime === 'string' && Number.isFinite(Date.parse(scanTime))
+    ? new Date(scanTime).toISOString() : null;
+  report.coverage.collection = data.imported.automatic ? 'automatic' : 'file-scope-unverified';
+  report.audit.missingMaterialIds = (data.scanner.materials ?? []).filter(x => !data.tables.items[x.id]).map(x => x.id);
+  return report;
 }
 
 export async function buildFullAccountFolder(root) {
@@ -158,7 +173,6 @@ export async function getInventoryCatalog(root) {
 }
 
 export async function exportSelectedInventory(root, request) {
-  const report = await buildFullAccountForDesktop(root);
-  const selected = selectInventoryForExport(report, request);
-  return formatSelectedInventory(selected, request.format);
+  const data = await loadAccountData(root);
+  return exportPurpose(await buildFullAccountForDesktop(root, data), data.tables, request);
 }

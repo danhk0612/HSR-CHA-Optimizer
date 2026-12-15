@@ -79,6 +79,7 @@ export function resolveMainStat(item, tables, index) {
   return {
     property, name: stat.name,
     value: round2(stat.percent ? calculated * 100 : calculated),
+    preciseValue: stat.percent ? calculated * 100 : calculated,
     unit: stat.percent ? '%' : 'flat',
     derivedFrom: 'StarRailRes relic_main_affixes (base + step × level)',
   };

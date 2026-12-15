@@ -19,6 +19,8 @@ export function buildInventoryCatalog(report) {
   const rows = [];
   for (const c of report.characters) {
     rows.push({
+      calculatedStats: report.supplemental?.calculatedStats?.[c.key],
+      equipment: [...c.equippedLightConeKeys, ...c.equippedRelicKeys],
       key: c.key, group: 'characters', id: String(c.id), name: c.name,
       rarity: finite(c.game?.rarity), level: finite(c.raw.level),
       ascension: finite(c.raw.ascension), eidolon: finite(c.raw.eidolon),
@@ -40,7 +42,7 @@ export function buildInventoryCatalog(report) {
       locked: typeof cone.raw.lock === 'boolean' ? cone.raw.lock : null,
       equipped: cone.equippedBy.status,
       equippedCharacterId: cone.equippedBy.characterId,
-      equippedName: owners.get(String(cone.equippedBy.characterId)) ?? null,
+      equippedName: cone.equippedBy.status === 'owned' ? owners.get(String(cone.equippedBy.characterId)) : null,
     });
   }
   for (const relic of report.relics) {
@@ -66,17 +68,19 @@ export function buildInventoryCatalog(report) {
       discard: typeof raw.discard === 'boolean' ? raw.discard : null,
       equipped: relic.equippedBy.status,
       equippedCharacterId: relic.equippedBy.characterId,
-      equippedName: owners.get(String(relic.equippedBy.characterId)) ?? null,
+      equippedName: relic.equippedBy.status === 'owned' ? owners.get(String(relic.equippedBy.characterId)) : null,
     });
   }
   for (const material of report.resources.materials ?? []) {
     rows.push({
+      currency: !!material.koreanName && ['101','102','251','252'].includes(String(material.raw.id)),
       key: material.key, group: 'materials', id: value(material.raw.id),
       name: material.koreanName ?? material.raw.name ?? String(material.raw.id),
       count: finite(material.raw.count), rarity: null,
     });
   }
   return { schemaVersion: 1, metadata: report.metadata,
+    coverage: report.coverage, audit: report.audit, funds: report.resources.gacha,
     groups: INVENTORY_GROUPS,
     counts: Object.fromEntries(Object.keys(INVENTORY_GROUPS).map(
       group => [group, rows.filter(r => r.group === group).length])),
@@ -181,14 +185,18 @@ export function selectInventoryForExport(report, request) {
   const ownerNames = Object.fromEntries(report.characters.map(c => [String(c.id), c.name]));
   const withOwner = x => ({
     ...x,
-    equippedCharacterName: ownerNames[String(x.equippedBy?.characterId)] ?? null,
+    equippedCharacterName: x.equippedBy?.status === 'owned' ? ownerNames[String(x.equippedBy.characterId)] : null,
   });
   const resources = {};
   if (selectedMaterials.length && request.includeMaterials !== false) resources.materials = selectedMaterials;
   if (request.includeGacha === true) resources.gacha = report.resources.gacha;
-  if (request.includeWarp === true) resources.manualWarpPity = report.resources.manualWarpPity;
+  if (request.includeWarp === true) {
+    resources.manualWarpPity = report.resources.manualWarpPity;
+    if (report.resources.warpHistory) resources.warpHistory = report.resources.warpHistory;
+  }
   const supplemental = request.includeSupplemental === true ? {
     analysisPreferences: report.supplemental.analysisPreferences,
+    calculatedStats: Object.fromEntries(selectedCharacters.map(c=>[c.key,report.supplemental.calculatedStats?.[c.key]])),
     characterStats: Object.fromEntries(Object.entries(report.supplemental.characterStats)
       .filter(([id]) => selectedCharIds.has(String(id)))),
   } : undefined;
@@ -240,7 +248,7 @@ function humanRows(report) {
   for (const c of report.lightCones) list.push({
     group: 'lightCones', name: c.name, rarity: c.rarity, level: c.raw.level,
     detail: '중첩 ' + (c.raw.superimposition ?? '?') +
-      ' / 장착 ' + (c.equippedCharacterName ?? '없음') +
+      ' / 장착 ' + (c.equippedCharacterName ?? (c.equippedBy.status === 'unequipped' ? '없음' : '미확인')) +
       ' / 잠금 ' + (c.raw.lock === true ? '예' : '아니오') +
       ' / ' + (c.pathName ?? c.path ?? '-'),
   });
@@ -252,7 +260,7 @@ function humanRows(report) {
       (r.mainstatDetail?.value == null ? '' :
         ' ' + r.mainstatDetail.value + (r.mainstatDetail.unit === '%' ? '%' : '')) +
       ' / 부옵션 ' + statText(r) +
-      ' / 장착 ' + (r.equippedCharacterName ?? '없음'),
+      ' / 장착 ' + (r.equippedCharacterName ?? (r.equippedBy.status === 'unequipped' ? '없음' : '미확인')),
   });
   for (const m of report.resources?.materials ?? []) list.push({
     group: 'materials', name: m.koreanName ?? m.raw.name ?? m.raw.id,
@@ -307,10 +315,12 @@ export function selectedInventoryToHtml(report) {
     escapeHtml(JSON.stringify(payload, null, 2)) + '</pre></section>';
   const more = [
     report.resources?.gacha === undefined ? '' : readableBlock('보유 가챠 재화', report.resources.gacha),
+    readableBlock('워프 획득 기록', report.resources?.warpHistory),
     readableBlock('수동 천장 기록', report.resources?.manualWarpPity),
     report.supplemental?.analysisPreferences
       ? '<section><h2>개인 분석 조건</h2><p>' +
         escapeHtml(report.supplemental.analysisPreferences) + '</p></section>' : '',
+    readableBlock('비전투 계산 능력치', report.supplemental?.calculatedStats),
     readableBlock('선택 캐릭터의 보완 능력치', report.supplemental?.characterStats),
     readableBlock('선택 장비의 원본 효과', report.reference),
   ].join('');

@@ -1,3 +1,4 @@
+import { calculateStats } from './calculated-stats.mjs';
 import { createHash } from 'node:crypto';
 import { resolveCharacterName } from './ai-report.mjs';
 import { createRelicIndex, enrichRelic } from './relic-stats.mjs';
@@ -7,7 +8,7 @@ export const INVENTORY_CHUNK_SIZE = 1000;
 const JSON_EOL = '\n';
 const IDENTITY_KEYS = new Set([
   'uid', 'account_uid', 'accountid', 'account_id',
-  'player_uid', 'player_id', 'user_id', 'nickname', 'username',
+  'player_uid', 'player_id', 'user_id', 'nickname', 'username', 'localpath', 'file_path', 'filepath', 'local_path',
 ]);
 
 // Inventory entries are preserved verbatim except account-identifying keys.
@@ -94,7 +95,7 @@ function exportRelics(scanner, tables, idToEntries) {
       setId: String(item.set_id),
       setName: tables.relic_sets?.[String(item.set_id)]?.name ?? null,
       equippedBy: equipped,
-      ...enrichRelic(item, tables, index),
+      ...withoutAccountIdentity(enrichRelic(item, tables, index)),
       raw: withoutAccountIdentity(item),
     };
   });
@@ -170,6 +171,17 @@ export function buildFullAccountReport(scanner, tables, manifest, extra = {}) {
     .filter(([id]) => existingIds.has(String(id)))
     .map(([id, data]) => [id, withoutAccountIdentity(data)]));
 
+  const calculatedStats = {};
+  const equipment = new Map([...cones,...relics].map(item=>[item.key,item]));
+  for (const c of roster) {
+    if (idToEntries.get(c.id).length!==1) {
+      calculatedStats[c.key] = { status:'incomplete',values:null,missingEffects:['캐릭터 ID 중복'] };
+      continue;
+    }
+    calculatedStats[c.key] = calculateStats(c,c.equippedLightConeKeys.map(k=>equipment.get(k)),
+      c.equippedRelicKeys.map(k=>equipment.get(k)),tables);
+  }
+
   return {
     schemaVersion: FULL_ACCOUNT_SCHEMA,
     metadata: {
@@ -217,7 +229,7 @@ export function buildFullAccountReport(scanner, tables, manifest, extra = {}) {
       manualWarpPity: withoutAccountIdentity(extra.manualWarpState?.pools ?? {}),
     },
     supplemental: {
-      characterStats: knownStats,
+      characterStats: knownStats, calculatedStats,
       analysisPreferences: typeof extra.analysisPreferences === 'string' ? extra.analysisPreferences : '',
     },
     reference: safeReferenceData(scanner, tables),

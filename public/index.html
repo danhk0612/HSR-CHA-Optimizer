@@ -5,164 +5,152 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HSR-CHA-Optimizer · 계정 자료</title>
 <style>
-:root{color-scheme:dark;font-family:system-ui,"Malgun Gothic",sans-serif;background:#0d1524;color:#e8eef9}
 *{box-sizing:border-box}
-body{margin:0}
-.shell{max-width:1470px;margin:0 auto;padding:24px}
-header{display:flex;align-items:center;justify-content:space-between;gap:22px;margin-bottom:22px}
-h1{font-size:24px;letter-spacing:-.5px;margin:0 0 7px}
-h2{font-size:17px;margin:0 0 10px}
-h3{font-size:14px;margin:0}
-p{font-size:13px;line-height:1.55;color:#a9b9d0;margin:5px 0 12px}
-button,input,select,textarea{font:inherit}
-button{background:#456ec7;color:#fff;border:1px solid transparent;border-radius:9px;padding:9px 13px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
-button:hover:not(:disabled){filter:brightness(1.13)}
-button:disabled{opacity:.45;cursor:default}
-button.secondary{background:#243650;border-color:#344b70}
-input[type="search"],input[type="number"],select,textarea{background:#101c30;border:1px solid #344866;color:#e8eef9;border-radius:8px;padding:9px 10px;min-width:0;width:100%;outline-offset:2px}
-input[type="checkbox"]{accent-color:#759cfd;flex:none}
-label{font-size:12px;color:#c2d0e4}
-small{font-size:12px;color:#9caec9}
-.panel{border:1px solid #2d3d59;background:#162136;border-radius:14px;padding:18px;margin-bottom:16px}
-.muted{color:#9badc7}
-.status{font-size:12px;white-space:pre-wrap}
-.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.header-info{display:flex;flex-direction:column;gap:7px}
-.category-bar{display:flex;align-items:flex-start;gap:16px;justify-content:space-between;flex-wrap:wrap}
-.category-list{display:flex;gap:9px;flex-wrap:wrap}
-.category-toggle{display:flex;align-items:center;gap:8px;margin:0;padding:10px 13px;border-radius:10px;border:1px solid #3c4d6b;background:#101b30;cursor:pointer}
-.category-toggle:has(input:checked){background:#22395e;border-color:#527abd}
-.category-toggle input{margin:0}
-.category-toggle span{font-size:13px;font-weight:600}
-.category-toggle small{margin-left:5px}
-.tab-bar{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid #33435f;padding-bottom:10px;margin-bottom:18px}
-.tab-bar button{background:transparent;color:#b7c8e1;border-color:#2d4263}
-.tab-bar button[aria-selected="true"]{background:#355fa5;color:#fff;border-color:#5d84c6}
-.tab-content{min-width:0}
-.tab-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:12px}
-.tab-heading p{margin-bottom:0}
-.tab-heading small{white-space:nowrap}
-.work-grid{display:grid;grid-template-columns:minmax(245px,315px) minmax(0,1fr);gap:18px;align-items:start}
-.filters{border:1px solid #34435f;background:#111d31;border-radius:11px;padding:14px}
-.filters h3{margin:0 0 11px}
-.filter-fields{display:grid;gap:12px}
-.field{display:flex;flex-direction:column;gap:6px;min-width:0}
-.dual{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.multi-filter{border:1px solid #31435d;border-radius:8px}
-.multi-filter summary{padding:10px;cursor:pointer;font-size:12px;color:#d9e5fa;display:flex;justify-content:space-between;gap:8px}
-.choice-list{border-top:1px solid #31435d;padding:8px;max-height:175px;overflow-y:auto}
-.choice-list label{display:flex;align-items:center;gap:8px;padding:5px 3px;cursor:pointer}
-.filter-reset{width:100%;margin-top:12px}
-.results{min-width:0}
-.result-top{display:flex;gap:10px;align-items:end;justify-content:space-between;flex-wrap:wrap}
-.sort-fields{display:flex;gap:8px;flex-wrap:wrap}
-.sort-fields .field{min-width:122px}
-.selection-actions{display:flex;flex-wrap:wrap;gap:7px;margin:11px 0}
-.count{font-size:13px;font-weight:600;color:#d7e7ff;margin:10px 0}
-.table-scroll{overflow:auto;max-height:650px;border:1px solid #34435f;border-radius:10px}
-table{border-collapse:collapse;width:100%;font-size:12px}
-th,td{text-align:left;padding:11px 10px;border-bottom:1px solid #2c3b55;vertical-align:middle}
-th{background:#1e2d46;position:sticky;top:0;z-index:1;color:#c3d5ed}
-tr:last-child td{border-bottom:0}
-tr:hover td{background:#1c2b43}
-td.title-cell{min-width:190px}
-.item-name{font-weight:600;line-height:1.4}
-.item-meta{display:block;margin-top:4px;font-size:11px;color:#9eafc6}
-.item-detail{min-width:230px;max-width:580px;line-height:1.6;overflow-wrap:anywhere}
-td:first-child,th:first-child{width:44px;text-align:center}
-.pagination{display:flex;gap:10px;align-items:center;justify-content:end;margin-top:10px}
-.pagination small{min-width:70px;text-align:center}
-.export-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.export-counts{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
-.count-chip{background:#21324d;border:1px solid #375172;border-radius:16px;padding:6px 10px;font-size:12px}
-.export-options{display:flex;align-items:end;gap:14px;flex-wrap:wrap}
-.export-options .field{min-width:190px}
-.export-checkboxes{display:flex;gap:15px;flex-wrap:wrap;margin:14px 0}
-.export-checkboxes label{display:flex;gap:7px;align-items:center}
-.export-actions{display:flex;gap:8px;flex-wrap:wrap}
-#previewText{height:170px;margin-top:12px;resize:vertical;font:12px/1.5 ui-monospace,Consolas,monospace}
-.preferences{margin-top:15px;border:1px solid #354767;border-radius:10px;padding:10px 14px}
-.preferences summary{cursor:pointer;font-size:13px;font-weight:600}
-.preferences textarea{height:85px;resize:vertical;margin:10px 0;font:13px/1.45 system-ui}
-.hidden{display:none!important}
-button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #82acff}
-@media(max-width:900px){.work-grid{grid-template-columns:1fr}.filters{display:block}.filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:620px){.shell{padding:13px}header{align-items:flex-start;flex-direction:column}.category-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.filter-fields{grid-template-columns:1fr}.sort-fields{width:100%}.sort-fields .field{flex:1}.panel{padding:13px}}
-</style>
-</head>
+[hidden]{display:none!important}
+:root{font:14px/1.5 "Segoe UI","Malgun Gothic",sans-serif;color:#192532;background:#f5f6f8;--line:#d7dce2;--accent:#075fa5;font-variant-numeric:tabular-nums}
+body{margin:0;height:100dvh;display:flex;flex-direction:column}
+header,footer,.line,.result-top,.sort-fields,.selection-actions,.pagination,nav{display:flex;align-items:center;gap:8px}
+header,footer{padding:12px 20px;background:white;border-bottom:1px solid var(--line)}
+footer{border-top:1px solid var(--line);border-bottom:none}
+.grow{flex:1;min-width:0}
+h2,p{margin:0}h2{font-size:18px}small,.count,.muted,#status,.item-meta{color:#526273;font-size:13px}
+button,input,textarea,select,summary{font:inherit;color:inherit}
+button,select,input:not([type=checkbox]),textarea,summary{background:white;border:1px solid #bdc6cf;border-bottom-color:#a1acb7;border-radius:5px;padding:5px 11px;min-height:33px}
+button,summary,select{cursor:pointer;white-space:nowrap}
+button:hover,summary:hover{background:#edf3f8}
+.primary{background:var(--accent);color:white;border-color:var(--accent);min-width:108px}
+.primary:hover{background:#054d87}
+button:disabled{opacity:.49;cursor:default}
+:focus-visible{outline:2px solid #1675c4;outline-offset:1px}
+input[type=checkbox]{width:16px;height:16px;vertical-align:middle;accent-color:var(--accent);margin:0 5px 2px 0}
+details{position:relative}
+.menu,.filters{position:absolute;right:0;top:calc(100% + 4px);z-index:5;box-shadow:0 5px 20px #10283f20;border:1px solid var(--line);background:white;padding:8px;border-radius:6px}
+.menu button{width:100%;text-align:left;border:0}
+main,#tabPanels,.tab-content,.results,#summary{display:flex;flex-direction:column;min-height:0;flex:1;gap:10px}
+main{padding:16px 20px 10px;gap:12px}
+#purpose{font-weight:600;width:180px}
+#description{color:#40546a}
+nav{border-bottom:1px solid #c7cfd7;gap:18px}
+nav button{border:none;border-radius:0;background:none;padding:5px 3px 8px;border-bottom:3px solid transparent}
+nav [aria-selected=true]{color:var(--accent);border-color:var(--accent);font-weight:600}
+.result-top{position:relative}
+.result-top input[type=search]{width:240px}
+.filters{left:0;right:auto;width:min(720px,92vw);padding:14px;max-height:45vh;overflow:auto}
+.filter-fields,#stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.field{display:grid;gap:4px}
+.field>*{width:100%;min-width:0}
+.filter-reset{margin-top:10px}
+.multi-filter summary span{float:right}
+.choice-list{display:grid;max-height:144px;overflow:auto;gap:5px;padding:6px}
+.sort-fields .field span{position:absolute;clip-path:inset(100%);width:1px}
+.table-scroll,#summary{overflow:auto;background:white;border:1px solid var(--line);border-radius:6px;flex:1;min-height:0}
+table{border-spacing:0;width:100%;text-align:left}
+td,th{padding:7px 12px;border-bottom:1px solid #e6eaef;white-space:nowrap;height:36px}
+th{position:sticky;top:0;background:#eef1f5;font-weight:500;color:#45566a;z-index:1}
+tbody tr:hover{background:#f5f9fc}tr:has(:checked){background:#e6f2ff}
+.table-scroll td:first-child{text-align:center;width:56px}
+td:nth-child(3),th:nth-child(3),#summary td:nth-child(2),#summary th:nth-child(2){text-align:right}
+#summary td:last-child,#summary th:last-child{text-align:left;padding-left:32px}
+#summary td{height:48px}
+#summary :is(th,td):nth-child(3){text-align:left;width:210px}
+#summary :is(th,td):first-child{width:130px}
+.quick{display:inline-flex;align-items:center;gap:5px}
+.quick button{font-size:13px;min-height:28px;padding:3px 10px}
+.quick button[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+.quick button[aria-pressed=true]::before{content:'✓ ';font-weight:600}
+.quick button:nth-child(-n+2){width:52px}
+.quick button:last-child{width:96px}
+.result-top .quick{margin-left:4px}
+@media(max-width:1000px){.result-top{flex-wrap:wrap}.quick button{padding-inline:5px}}
+.item-name{display:inline-block;font-weight:500;max-width:260px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.item-meta{margin-left:10px}
+.pagination{justify-content:flex-end}
+#status{max-height:60px;overflow:auto;color:#784508}
+#status:empty{display:none}
+#exportCounts{font-weight:600}
+#exportStatus{overflow-wrap:anywhere;max-height:44px;overflow:auto}
+dialog{border:1px solid #bdc7d3;padding:20px;border-radius:8px;width:min(700px,94vw);color:inherit}
+dialog::backdrop{background:#1b30453d}
+dialog>*+*,article>*+*{margin-top:14px}
+dialog textarea{display:block;width:100%;height:90px;resize:vertical}
+#previewText{height:60vh;font:13px/1.55 Consolas,monospace;white-space:pre-wrap}
+#editor{display:grid;gap:12px}
+.sheet-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#dfe6ed;border:1px solid #dfe6ed;border-radius:6px;overflow:hidden}
+.sheet-grid>div{background:#f8fafc;padding:6px 10px;display:grid;gap:2px;font-variant-numeric:tabular-nums}
+.sheet-grid strong{font-size:15px}
+#editor details.observations{max-height:none;overflow:visible}
+.observations summary{cursor:pointer;margin-bottom:6px}
+#sheetSummary{font-variant-numeric:tabular-nums}
+#editor input{max-width:100%}#editor .line .field{flex:1;min-width:0}
+#profile{max-height:94vh;overflow:auto}#editor details{max-height:130px;overflow:auto}
+#warpStart small{display:block}
+#summary td:last-child{white-space:normal;word-break:keep-all}
+#message{color:#81490c}
+#intro,#step{white-space:pre-line;line-height:1.8;word-break:keep-all}
+article{word-break:keep-all;margin:auto;width:min(510px,90vw);padding:20px}
+#notice{color:#754500;overflow-wrap:anywhere}
+#notice:empty{display:none}
+#notice:not(:empty){padding:8px 20px;background:#fff4da;max-height:84px;overflow:auto}
+#options{gap:16px;flex-wrap:wrap}
+@media(max-width:1000px),(max-height:680px){
+ main,header,footer{padding:8px 12px}main,.results{gap:7px}
+ .result-top input[type=search]{width:185px;min-width:120px}
+ .result-top,.selection-actions,.sort-fields{gap:5px}button,select{padding-inline:8px}
+ #description{font-size:13px}#options{gap:8px;font-size:13px}
+}
+</style></head>
 <body>
-<div class="shell">
-  <header>
-    <div class="header-info">
-      <h1>HSR-CHA-Optimizer</h1>
-      <p>실제 보유 계정 자료 검색 · 선택 · AI 전달용 / 읽기용 파일 출력</p>
-      <small id="accountStatus" role="status">계정 데이터를 확인하는 중…</small>
-    </div>
-    <div class="toolbar" id="desktopToolbar" hidden>
-      <button id="syncGame" type="button" class="secondary">게임 자료 갱신</button>
-      <button id="importArchive" type="button">계정 JSON 가져오기</button>
-    </div>
-  </header>
-
-  <section class="panel" aria-labelledby="groupTitle">
-    <div class="category-bar">
-      <div>
-        <h2 id="groupTitle">표시할 자료 종류</h2>
-        <p>여러 종류를 체크할 수 있습니다. 종류마다 검색·필터·정렬·선택 상태는 서로 영향을 주지 않습니다.</p>
-      </div>
-      <div class="toolbar">
-        <button id="enableAllGroups" type="button" class="secondary">종류 전체 표시</button>
-        <button id="disableAllGroups" type="button" class="secondary">종류 전체 해제</button>
-      </div>
-    </div>
-    <div class="category-list" id="groupCheckboxes" aria-label="표시할 자료 종류"></div>
-  </section>
-
-  <section class="panel">
-    <nav id="tabBar" class="tab-bar" role="tablist" aria-label="자료 종류별 독립 목록"></nav>
-    <div id="tabPanels"></div>
-    <p id="noActiveGroups" class="hidden">표시할 자료 종류를 하나 이상 체크하세요.</p>
-  </section>
-
-  <section class="panel" aria-labelledby="exportTitle">
-    <div class="export-top">
-      <div><h2 id="exportTitle">선택 항목 출력</h2><p>위의 각 탭에서 선택한 항목만 합쳐 출력합니다. 체크 해제한 자료 종류는 출력에 포함하지 않습니다.</p></div>
-      <button id="clearSelections" type="button" class="secondary">모든 항목 선택 해제</button>
-    </div>
-    <div id="exportCounts" class="export-counts"></div>
-    <div class="export-options">
-      <div class="field">
-        <label for="exportFormat">출력 형식</label>
-        <select id="exportFormat">
-          <option value="json">JSON · AI 분석용 상세 원본</option>
-          <option value="markdown">Markdown · 읽기용 표 + 상세 원본</option>
-          <option value="html">HTML · 브라우저에서 읽기 / 인쇄</option>
-        </select>
-      </div>
-    </div>
-    <div class="export-checkboxes">
-      <label><input type="checkbox" id="includeGacha">가챠 재화 포함</label>
-      <label><input type="checkbox" id="includeWarp">기존 수동 천장 기록 포함</label>
-      <label><input type="checkbox" id="includeSupplemental" checked>개인 조건·보완 능력치 포함</label>
-      <label><input type="checkbox" id="includeReference" checked>선택한 장비의 원본 효과 포함</label>
-    </div>
-    <div class="export-actions">
-      <button id="previewExport" type="button" class="secondary">미리보기</button>
-      <button id="saveExport" type="button">선택 항목 파일 저장</button>
-    </div>
-    <textarea id="previewText" readonly placeholder="선택한 자료를 미리 볼 수 있습니다. 미리보기는 앞부분만 표시하며, 저장 시 전체 내용이 출력됩니다."></textarea>
-    <p id="exportStatus" class="status" role="status">출력할 항목을 선택하세요.</p>
-    <details class="preferences" id="preferencesPanel">
-      <summary>AI 분석 시 고려할 개인 조건</summary>
-      <p>예: 사용하지 않을 캐릭터, 장비 재배치 제한, 재화 사용 원칙. 개인 계정에만 저장합니다.</p>
-      <label for="analysisPreferences">개인 조건</label>
-      <textarea id="analysisPreferences" maxlength="4000" placeholder="사용자가 원하는 파티·육성·가챠 제약 조건"></textarea>
-      <button id="savePreferences" type="button" class="secondary">개인 조건 저장</button>
-      <small id="preferenceStatus" class="status"></small>
-    </details>
-  </section>
-</div>
+<header>
+ <strong>계정 자료</strong><small class="grow" id="accountStatus">확인 중…</small>
+ <button id="account" hidden>계정 정보</button>
+ <button id="warpRefresh" hidden>워프 기록 갱신</button>
+ <button id="refresh" title="게임의 ‘눌러서 시작’ 화면에서 갱신을 누른 뒤 수집기 안내에 따라 게임에 진입하세요." hidden>계정 자료 갱신</button>
+ <details id="more" hidden><summary>더보기</summary><div class="menu">
+ <button id="importArchive">파일에서 가져오기…</button><button id="syncGame">게임 자료 갱신</button></div></details>
+</header>
+<div id="notice" role="status"></div>
+<article id="start"><h2 id="welcome">게임 자료 확인 중…</h2><p id="intro"></p><button class="primary" id="begin" hidden>계정 자료 갱신</button></article>
+<main hidden id="workspace">
+ <div class="line"><label for="purpose"><b>내보낼 자료</b></label><select id="purpose">
+ <option value="">목적 선택</option><option value="gacha">가챠 계획</option><option value="party">파티 구성</option>
+ <option value="detail">캐릭터 상세</option><option value="compare">유물 비교</option><option value="cones">광추 배분</option>
+ <option value="all">전체 계정</option><option value="direct">직접 선택</option></select>
+ <span class="grow" id="description"></span>
+ <label id="range" hidden><input type="checkbox" id="limit">캐릭터 지정</label>
+ <select id="spare" aria-label="비교 후보" hidden><option value="free">미장착 후보 포함</option><option value="all">모든 유물·장신구 포함</option><option value="">현재 장비만</option></select>
+ </div>
+ <nav id="tabBar" role="tablist" aria-label="자료 종류" hidden></nav>
+ <div id="tabPanels" hidden></div>
+ <section id="summary"></section>
+ <div class="line" id="options" hidden>
+ <label><input type="checkbox" id="includeGacha">가챠 재화</label>
+ <label><input type="checkbox" id="includeWarp">워프 기록</label>
+ <label><input type="checkbox" id="includeSupplemental" checked>개인 조건·능력치</label>
+ <label><input type="checkbox" id="includeReference" checked>효과 원문</label>
+ <span class="grow"></span><button id="clearSelections">모두 해제</button></div>
+ <div class="line"><span class="grow" id="status"></span><button id="sheetSummary" hidden></button><button id="missing" hidden>워프 기록 보기</button></div>
+</main>
+<footer id="foot" hidden>
+ <div class="grow"><div id="exportCounts" aria-live="polite"></div><small id="exportStatus" role="status"></small></div>
+ <select id="exportFormat" aria-label="파일 형식"><option value="compact">간결 JSON</option><option value="json">상세 JSON</option><option value="markdown">Markdown</option><option value="html">HTML</option></select>
+ <button id="previewExport" disabled>미리보기</button><button id="saveExport" class="primary" disabled>파일 저장</button>
+</footer>
+<dialog id="preview"><div class="line"><h2 class="grow">내보낼 자료 미리보기</h2><button id="closePreview">닫기</button></div>
+ <textarea id="previewText" readonly aria-label="파일 내용"></textarea></dialog>
+<dialog id="profile"><div class="line"><h2 class="grow">계정 정보</h2><button id="closeProfile">닫기</button></div>
+ <p id="source"></p>
+ <select id="section" aria-label="수정할 정보"><option value="prefs">개인 조건</option><option value="warp">워프 기록</option><option value="sheet">캐릭터 능력치</option></select>
+ <div id="editor"></div><p id="message" role="status"></p></dialog>
+<dialog id="warpStart">
+ <h2>워프 기록 갱신</h2>
+ <p>게임에서 <b>워프 → 상세 보기 → 기록</b>을 열고 획득 목록이 보이면 아래 버튼을 누르세요. 게임에 다시 접속할 필요는 없습니다.</p>
+ <p>Star Rail Warp Export가 이 PC에서 게임의 조회 정보를 사용해 워프 6종을 가져옵니다. 처음에는 수집기를 내려받습니다.</p>
+ <small>같은 계정의 기록만 추가합니다. 수동 기록은 그대로 유지됩니다.</small>
+ <div class="line"><span class="grow"></span><button id="warpDismiss">취소</button><button id="warpGo" class="primary">기록을 열었습니다</button></div>
+</dialog>
+<dialog id="progress"><h2>계정 자료 갱신</h2><p id="step"></p><button id="cancel">갱신 취소</button></dialog>
 <script type="module">
+import { resolveSelection, matchesQuick, atMaxLevel } from './purpose.mjs';
 const desktop = window.hsrDesktop ?? null;
 const $ = id => document.getElementById(id);
 const GROUPS = [
@@ -173,8 +161,7 @@ const GROUPS = [
   { id:'materials', label:'재료·티켓', hint:'재료 이름·ID 검색', sorts:[['name','이름'],['count','수량']] },
 ];
 const PAGE_SIZE = 50;
-const groupsById = Object.fromEntries(GROUPS.map(g=>[g.id,g]));
-const enabled = new Set(GROUPS.map(g=>g.id));
+
 const views = new Map();
 let activeGroup='characters';
 let catalog=null;
@@ -268,24 +255,33 @@ function filtersFor(group,rows,wrapper){
     range('최소 보유 수량','minCount');
   }
 }
+function quickButtons(group,active,toggle){
+  const bar=make('div','quick');
+  bar.setAttribute('role','group');
+  bar.setAttribute('aria-label',group.label+' 빠른 필터');
+  for(const [key,label] of [['5','5성'],['4','4성'],['max','레벨 MAX']]){
+    const button=make('button','',label);
+    button.dataset.quick=key;
+    button.setAttribute('aria-pressed',String(!!active[key]));
+    button.title=group.label+' · '+(key!=='max'?label:
+      ['characters','lightCones'].includes(group.id)?'레벨 80':'성급별 최대 강화 (5성 +15, 4성 +12, 3성 +9, 2성 +6)');
+    button.onclick=()=>toggle(key,button.getAttribute('aria-pressed')!=='true');
+    bar.append(button);
+  }
+  return bar;
+}
 function createView(group,rows){
   const root=make('section','tab-content');root.id='panel-'+group.id;
   root.setAttribute('role','tabpanel');root.setAttribute('aria-label',group.label);
-  const heading=make('div','tab-heading');
-  const intro=make('div');
-  intro.append(make('h2','',group.label+' 목록'),
-    make('p','','이 탭의 검색·정렬·선택은 다른 자료 종류와 독립적입니다.'));
-  const groupCount=make('small','','전체 '+rows.length+'개');
-  heading.append(intro,groupCount);root.append(heading);
-  const grid=make('div','work-grid');
-  const filters=make('aside','filters');
-  filters.append(make('h3','','검색 및 필터'));
+  const filters=make('details');
+  const toggle=make('summary','','필터');filters.append(toggle);
+  const popup=make('div','filters');filters.append(popup);
   const fields=make('div','filter-fields');
   const search=make('input');search.type='search';search.placeholder=group.hint;search.dataset.field='query';
-  labeledInput(fields,'검색어',search);
-  filtersFor(group,rows,fields);filters.append(fields);
+  search.setAttribute('aria-label',group.hint);
+  filtersFor(group,rows,fields);popup.append(fields);
   const reset=make('button','secondary filter-reset','이 탭 필터 초기화');
-  reset.type='button';filters.append(reset);
+  reset.type='button';popup.append(reset);
   const results=make('div','results');
   const top=make('div','result-top');
   const count=make('div','count','검색 결과 확인 중…');
@@ -294,7 +290,18 @@ function createView(group,rows){
   labeledInput(sort,'정렬 기준',sortSelect);
   const sortDirection=singleSelect('direction',[['asc','오름차순'],['desc','내림차순']]);
   labeledInput(sort,'정렬 방향',sortDirection);
-  top.append(count,sort);results.append(top);
+  top.append(search,filters);
+  if(group.id!=='materials'){
+    const bar=quickButtons(group,{},(key,on)=>{
+      if(key==='max')view.maxOnly=on;
+      else fields.querySelector('[data-multi="rarities"][value="'+key+'"]').checked=on;
+      view.page=0;renderView(view);
+    });
+    for(const b of bar.children)if(b.dataset.quick!=='max')
+      b.disabled=!fields.querySelector('[data-multi="rarities"][value="'+b.dataset.quick+'"]');
+    top.append(bar);
+  }
+  top.append(make('span','grow'),sort);results.append(top);
   const actions=make('div','selection-actions');
   const actionsSpec=[
     ['selectFiltered','검색 결과 모두 선택',false],
@@ -302,11 +309,13 @@ function createView(group,rows){
     ['selectAll','이 종류 전체 선택',true],
     ['clearAll','이 종류 선택 해제',true],
   ];
+  const menu=make('details'),extras=make('div','menu');
+  menu.append(make('summary','','선택 관리'),extras);
   for(const [action,caption,secondary] of actionsSpec){
     const button=make('button',secondary?'secondary':'',caption);
-    button.type='button';button.dataset.action=action;actions.append(button);
+    button.type='button';button.dataset.action=action;(action.endsWith('All')?extras:actions).append(button);
   }
-  results.append(actions);
+  actions.append(menu);top.append(actions);
   const scroll=make('div','table-scroll');
   const table=make('table');
   const thead=make('thead');const hrow=make('tr');
@@ -319,21 +328,21 @@ function createView(group,rows){
   const prev=make('button','secondary','이전');prev.dataset.action='prev';prev.type='button';
   const pageLabel=make('small','','1 / 1');
   const next=make('button','secondary','다음');next.dataset.action='next';next.type='button';
-  pagination.append(prev,pageLabel,next);results.append(pagination);
-  grid.append(filters,results);root.append(grid);
+  pagination.append(count,make('span','grow'),prev,pageLabel,next);results.append(pagination);
+  root.append(results);
   const view={group,root,rows,filters,fields,count,tbody,pageLabel,prev,next,selected:new Set(),filtered:[],page:0};
   root.addEventListener('input',event=>{
-    if(event.target.matches('[data-field]')||event.target.matches('[data-multi]')){
+    if(event.target.matches('input:not([type=checkbox])[data-field]')){
       view.page=0;renderView(view);
     }
   });
   root.addEventListener('change',event=>{
-    if(event.target.matches('[data-field]')||event.target.matches('[data-multi]')){
+    if(event.target.matches('select[data-field],[data-multi]')){
       view.page=0;renderView(view);
     }
   });
   reset.addEventListener('click',()=>{
-    for(const input of filters.querySelectorAll('input')){
+    view.maxOnly=false;search.value='';for(const input of filters.querySelectorAll('input')){
       if(input.type==='checkbox')input.checked=false;else input.value='';
     }
     for(const select of filters.querySelectorAll('select'))select.selectedIndex=0;
@@ -358,7 +367,7 @@ const getNumber=(root,name)=>{
   const number=Number(input.value);return Number.isFinite(number)?number:null;
 };
 function readFilter(view,sortingOnly=false){
-  const root=view.fields;
+  const root=view.root;
   const selected=name=>[...root.querySelectorAll('[data-multi="'+name+'"]:checked')].map(input=>input.value);
   const val=name=>field(root,name)?.value??'';
   return {
@@ -371,6 +380,7 @@ function readFilter(view,sortingOnly=false){
     slots:sortingOnly?[]:selected('slots'),
     mainstats:sortingOnly?[]:selected('mainstats'),
     substats:sortingOnly?[]:selected('substats'),
+    maxOnly:!sortingOnly&&view.maxOnly,
     minLevel:sortingOnly?null:getNumber(root,'minLevel'),
     maxLevel:sortingOnly?null:getNumber(root,'maxLevel'),
     minEidolon:sortingOnly?null:getNumber(root,'minEidolon'),
@@ -396,6 +406,7 @@ function filterRows(rows,f){
     if(!some(f.rarities,x.rarity)||!some(f.elements,x.element)||
        !some(f.paths,x.path)||!some(f.sets,x.setId)||
        !some(f.slots,x.slot)||!some(f.mainstats,x.mainstat))return false;
+    if(f.maxOnly&&!atMaxLevel(x))return false;
     if(!atLeast(x.level,f.minLevel)||!atMost(x.level,f.maxLevel)||
        !atLeast(x.eidolon,f.minEidolon)||
        !atLeast(x.superimposition,f.minSuperimposition)||
@@ -424,8 +435,8 @@ function filterRows(rows,f){
 }
 function mainDetail(item){
   const parts=[];
-  if(item.setName)parts.push(item.setName);
-  if(item.slot)parts.push(item.slot);
+  if(item.equipped&&!item.equippedName&&item.group!=='characters')parts.push(item.equipped==='unequipped'?'미장착':'장착자 미확인');
+  if(item.slot)parts.push(({Head:'머리',Hands:'손',Body:'몸통',Feet:'발','Planar Sphere':'차원 구체','Link Rope':'연결 매듭'})[item.slot]??item.slot);
   if(item.mainstatName)parts.push('주옵션 '+item.mainstatName+
     (item.mainstatValue==null?'':' '+item.mainstatValue+(item.mainstatUnit==='%'?'%':'')));
   if(item.substats?.length)parts.push(item.substats.map(s=>
@@ -438,11 +449,20 @@ function mainDetail(item){
 }
 function renderView(view){
   const f=readFilter(view);
+  for(const b of view.root.querySelectorAll('[data-quick]')){
+    const key=b.dataset.quick;
+    b.setAttribute('aria-pressed',String(key==='max'?!!view.maxOnly:f.rarities.includes(Number(key))));
+  }
   view.filtered=filterRows(view.rows,f);
+  const num=Number(!!view.maxOnly)+[...view.fields.querySelectorAll('input,select')].filter(n=>n.type==='checkbox'?n.checked:n.value&&n.value!=='all').length;
+  view.filters.firstChild.textContent=num?'필터 ('+num+')':'필터';
+  const bulk=view.root.querySelector('[data-action=selectFiltered]');
+  bulk.textContent='검색 결과 '+view.filtered.length+'개 선택';bulk.disabled=!view.filtered.length;
+  view.tbody.closest('.table-scroll').scrollTop=0;
   const pages=Math.max(1,Math.ceil(view.filtered.length/PAGE_SIZE));
   view.page=Math.max(0,Math.min(view.page,pages-1));
   view.count.textContent='검색 '+view.filtered.length+'개 / 전체 '+view.rows.length+
-    '개 · 선택 '+view.selected.size+'개';
+    '개 · 선택 '+view.selected.size+'개 · 검색 밖 '+(view.selected.size-view.filtered.filter(r=>view.selected.has(r.key)).length)+'개';
   view.pageLabel.textContent=(view.page+1)+' / '+pages;
   view.prev.disabled=view.page<=0;view.next.disabled=view.page>=pages-1;
   for(const summary of view.root.querySelectorAll('[data-count-of]')){
@@ -459,13 +479,14 @@ function renderView(view){
     checkbox.addEventListener('change',()=>{
       if(checkbox.checked)view.selected.add(item.key);else view.selected.delete(item.key);
       view.count.textContent='검색 '+view.filtered.length+'개 / 전체 '+view.rows.length+
-        '개 · 선택 '+view.selected.size+'개';
+        '개 · 선택 '+view.selected.size+'개 · 검색 밖 '+(view.selected.size-view.filtered.filter(r=>view.selected.has(r.key)).length)+'개';
       renderExportSummary();
     });
     colCheck.append(checkbox);
     const colName=make('td','title-cell');
     colName.append(make('div','item-name',item.name??item.id),
       make('small','item-meta',item.id));
+    colName.title=item.name??item.id;
     const colLevel=make('td','');
     colLevel.textContent=[
       item.rarity==null?null:item.rarity+'성',
@@ -474,6 +495,7 @@ function renderView(view){
       item.superimposition==null?null:'중첩 '+item.superimposition,
       item.count==null?null:'×'+item.count,
     ].filter(Boolean).join(' · ')||'-';
+    row.onclick=e=>{if(e.target!==checkbox)checkbox.click();};
     row.append(colCheck,colName,colLevel,make('td','item-detail',mainDetail(item)));
     view.tbody.append(row);
   }
@@ -482,85 +504,179 @@ function renderView(view){
     cell.colSpan=4;row.append(cell);view.tbody.append(row);
   }
 }
-function renderGroupCheckboxes(){
-  const box=$('groupCheckboxes');box.replaceChildren();
-  for(const group of GROUPS){
-    const label=make('label','category-toggle');
-    const checkbox=make('input');checkbox.type='checkbox';checkbox.checked=enabled.has(group.id);
-    checkbox.dataset.group=group.id;
-    checkbox.addEventListener('change',()=>{
-      if(checkbox.checked)enabled.add(group.id);else enabled.delete(group.id);
-      if(!enabled.has(activeGroup))activeGroup=GROUPS.find(g=>enabled.has(g.id))?.id??null;
-      renderTabs();renderExportSummary();
-    });
-    label.append(checkbox,make('span','',group.label),
-      make('small','',(views.get(group.id)?.rows.length??0)+'개'));
-    box.append(label);
-  }
+const purpose=()=>$('purpose').value;
+const limited=()=>['party','cones'].includes(purpose())&&$('limit').checked;
+const targeted=()=>limited()||['detail','compare'].includes(purpose());
+const selections=new Map(),quickByPurpose=new Map();
+let lastPurpose='',directTab='characters';
+const explanations={
+ '':'보유 목록을 확인한 후 내보낼 목적을 선택하세요.',
+ gacha:'보유 캐릭터와 광추, 가챠 재화, 워프 기록 및 개인 조건',
+ party:'캐릭터와 장착 장비, 보완 능력치 및 효과',
+ detail:'캐릭터를 선택하면 장착 장비와 효과가 함께 저장됩니다.',
+ compare:'대상 캐릭터와 현재 장비, 비교할 유물·장신구',
+ cones:'캐릭터와 모든 광추의 장착 관계 및 효과',
+ all:'현재 스캔한 모든 자료와 계정별 보완 정보',
+ direct:'체크한 항목과 아래에서 선택한 부가 정보만 저장합니다.'
+};
+function showPurpose(){
+  if(!catalog)return;
+  const mode=purpose(),direct=mode==='direct';
+  if(!quickByPurpose.has(mode))quickByPurpose.set(mode,structuredClone(quickByPurpose.get('')??{}));
+  const characters=views.get('characters');
+  selections.set(lastPurpose,characters.selected);
+  if(lastPurpose==='direct')directTab=activeGroup;
+  characters.selected=selections.get(mode)??new Set();
+  lastPurpose=mode;
+  activeGroup=direct?directTab:'characters';
+  $('description').textContent=explanations[mode];
+  $('tabBar').hidden=$('options').hidden=!direct;
+  $('range').hidden=!['party','cones'].includes(mode);
+  $('spare').hidden=mode!=='compare';
+  $('tabPanels').hidden=!direct&&!targeted();
+  $('summary').hidden=!$('tabPanels').hidden;
+  renderView(characters);renderTabs();renderExportSummary();
 }
 function renderTabs(){
   const nav=$('tabBar');nav.replaceChildren();
-  const available=views.size?GROUPS.filter(g=>enabled.has(g.id)):[];
-  $('noActiveGroups').textContent=views.size
-    ? '표시할 자료 종류를 하나 이상 체크하세요.'
-    : '게임 자료와 계정 JSON을 준비하면 종류별 목록이 표시됩니다.';
-  $('noActiveGroups').classList.toggle('hidden',available.length>0);
-  if(!available.some(g=>g.id===activeGroup))activeGroup=available[0]?.id??null;
-  for(const group of available){
-    const view=views.get(group.id);
-    const button=make('button','',group.label+' · '+(view?.rows.length??0));
-    button.type='button';button.setAttribute('role','tab');
-    button.dataset.group=group.id;
-    button.setAttribute('aria-selected',String(activeGroup===group.id));
-    button.setAttribute('aria-controls','panel-'+group.id);
-    button.addEventListener('click',()=>{activeGroup=group.id;renderTabs();});
-    nav.append(button);
-  }
   for(const group of GROUPS){
-    const view=views.get(group.id);
-    if(view)view.root.hidden=group.id!==activeGroup||!enabled.has(group.id);
+    const view=views.get(group.id),active=group.id===activeGroup;
+    view.root.hidden=!active;
+    const b=make('button');
+    b.setAttribute('role','tab');b.dataset.group=group.id;
+    b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;
+    b.setAttribute('aria-controls',view.root.id);
+    b.onclick=()=>{
+      activeGroup=group.id;renderTabs();updateTabs();
+      nav.querySelector('[aria-selected=true]').focus();
+    };
+    b.onkeydown=e=>{
+      const i=GROUPS.indexOf(group),n=GROUPS.length;
+      const next={ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n,Home:0,End:n-1}[e.key];
+      if(next!==undefined){e.preventDefault();nav.children[next].click();}
+    };
+    nav.append(b);
+  }
+}
+function updateTabs(){
+  for(const b of $('tabBar').children){
+    const v=views.get(b.dataset.group);
+    b.textContent=v.group.label+' ('+v.selected.size+')';
   }
 }
 function currentSelection(){
   const keys=[],orderKeys=[];
-  for(const group of GROUPS){
-    if(!enabled.has(group.id))continue;
-    const view=views.get(group.id);if(!view)continue;
+  if(purpose()==='direct'||targeted())for(const group of GROUPS){
+    if(purpose()!=='direct'&&group.id!=='characters')continue;
+    const view=views.get(group.id);
+    if(!view.selected.size)continue;
     const rows=filterRows(view.rows,readFilter(view,true));
     for(const row of rows)if(view.selected.has(row.key)){keys.push(row.key);orderKeys.push(row.key);}
   }
   return {keys,orderKeys};
 }
-function renderExportSummary(){
-  const selected=currentSelection();
-  const pills=$('exportCounts');pills.replaceChildren();
-  for(const group of GROUPS){
-    if(!enabled.has(group.id))continue;
-    const view=views.get(group.id);
-    const count=view?.selected.size??0;
-    pills.append(make('span','count-chip',group.label+' '+count+'개'));
-  }
-  for(const tab of $('tabBar').querySelectorAll('[data-group]')){
-    const view=views.get(tab.dataset.group);
-    if(view)tab.textContent=view.group.label+' · '+view.rows.length+'개 / 선택 '+view.selected.size+'개';
-  }
-  const count=selected.keys.length;
-  $('saveExport').disabled=count===0;
-  $('previewExport').disabled=count===0;
-  $('exportStatus').textContent=count
-    ? '출력 대상으로 '+count+'개 선택 · 자료 종류별 검색 결과는 서로 합치지 않습니다.'
-    : '각 탭에서 출력할 항목을 선택하세요.';
-}
 function requestForExport(){
-  const selected=currentSelection();
-  return {
-    ...selected,
-    format:$('exportFormat').value,
-    includeGacha:$('includeGacha').checked,
-    includeWarp:$('includeWarp').checked,
-    includeSupplemental:$('includeSupplemental').checked,
-    includeReference:$('includeReference').checked,
-  };
+  return {...currentSelection(), quick:$('summary').hidden?undefined:quickByPurpose.get(purpose()), purpose:purpose()||'direct', limited:limited(), spare:$('spare').value,
+    importedAt:catalog.metadata.importedAt,format:$('exportFormat').value,
+    includeGacha:$('includeGacha').checked,includeWarp:$('includeWarp').checked,
+    includeSupplemental:$('includeSupplemental').checked,includeReference:$('includeReference').checked};
+}
+function renderExportSummary(){
+  if(!catalog)return;
+  updateTabs();
+  $('previewText').value='';
+  const request=requestForExport();
+  const options=resolveSelection(catalog,request);
+  const selected=new Set(options.keys),count=selected.size;
+  const rows=purpose()?catalog.rows.filter(r=>selected.has(r.key)):catalog.rows.filter(r=>matchesQuick(r,request.quick));
+  const unfiltered=purpose()&&!$('summary').hidden
+    ?new Set(resolveSelection(catalog,{...request,quick:undefined}).keys):null;
+  if(!$('summary').hidden){
+    const reduced=rows.length<(unfiltered?.size??catalog.rows.length);
+    $('description').textContent=reduced
+      ?purpose()?'빠른 필터 적용 중 · 표시된 항목만 내보냅니다.':'빠른 필터 적용 중 · 내보낼 목적을 선택하세요.'
+      :explanations[purpose()];
+  }
+  const totals=[];
+  const table=make('table');
+  if(!$('summary').hidden){
+    const head=table.createTHead().insertRow();
+    for(const label of ['자료 종류',purpose()?'포함 수량':'보유 수량','빠른 필터','주요 항목'])head.append(make('th','',label));
+    $('summary').replaceChildren(table);
+  }
+  const body=table.createTBody();
+  for(const group of GROUPS){
+    const items=rows.filter(r=>r.group===group.id);
+    const available=views.get(group.id).rows;
+    const total=unfiltered?available.filter(r=>unfiltered.has(r.key)).length:available.length;
+    if(!items.length&&($('summary').hidden||!total))continue;
+    if(items.length)totals.push(group.label+' '+items.length+(group.id==='characters'?'명':'개'));
+    const tr=body.insertRow();
+    const names=new Map();
+    for(const r of items){
+      const name=r.name??r.id;
+      names.set(name,(names.get(name)??0)+(r.count??1));
+    }
+    const detail=[...names].slice(0,3).map(([name,n])=>name+(n!==1||group.id==='materials'?' ×'+n:'')).join(', ');
+    tr.insertCell().textContent=group.label;
+    tr.insertCell().textContent=items.length===total?String(total):items.length+' / '+total;
+    const cell=tr.insertCell();
+    if(group.id!=='materials'&&request.quick){
+      cell.dataset.group=group.id;
+      cell.append(quickButtons(group,request.quick[group.id]??{},(key,on)=>{
+        (request.quick[group.id]??={})[key]=on;
+        renderExportSummary();
+        $('summary').querySelector('[data-group="'+group.id+'"] [data-quick="'+key+'"]').focus({preventScroll:true});
+      }));
+    }
+    tr.insertCell().textContent=items.length?detail+(names.size>3?' 외 '+(names.size-3)+'종':''):'조건에 맞는 항목 없음';
+  }
+  function info(label,value,detail){
+    const row=body.insertRow();
+    row.insertCell().textContent=label;
+    row.insertCell().textContent=value;
+    const cell=row.insertCell();cell.colSpan=2;cell.textContent=detail;
+  }
+  const pools=accountState.warpState?.pools??{},records=Object.keys(pools);
+  const warnings=[];
+  if(!accountState.automatic)warnings.push('파일 자료 · 전체 수집 여부 미확인');
+  if(options.includeGacha){
+    const g=catalog.funds;
+    info('성옥',g?.stellar_jade?.toLocaleString()??'미수집','오래된 꿈 '+(g?.oneric_shards??'미수집'));
+    if(g?.stellar_jade==null||g?.oneric_shards==null)warnings.push('가챠 재화 일부 미수집');
+    if(['101','102'].some(id=>!catalog.rows.some(r=>r.currency&&r.id===id)))warnings.push('일부 티켓 미확인');
+  }
+  if(options.includeWarp){
+    const history=accountState.warpHistory;
+    if(history){
+      info('워프 기록',history.count.toLocaleString()+'회','마지막 조회 '+date(history.updatedAt));
+      const detail=Object.entries(history.pools).filter(([,p])=>p.count)
+        .map(([k,p])=>accountState.warpPools[k].name+' '+(p.pity==null?'미확인':p.pity+'회'));
+      info('5성 이후 스택','',detail.join(' · '));
+      if(Object.values(history.pools).some(p=>p.possibleGap))warnings.push('워프 기록에 공백 가능');
+    }
+    if(records.length)info('수동 워프 기록',records.length+'종',records.map(k=>accountState.warpPools[k].name+' '+pools[k].pity+'회').join(' · '));
+    if(!history&&!records.length)warnings.push('워프 기록 없음 · 스택과 확정 여부 미확인');
+  }
+  $('missing').hidden=!desktop||!options.includeWarp||!accountState.identified;
+  if(!accountState.identified)warnings.push('계정 식별 불가 · 개인 기록 제외');
+  if(!catalog.coverage?.materialsScanned)warnings.push('재료 미수집');
+  const audit=catalog.audit??{};
+  for(const [prefix,label] of [['missing','미확인 ID'],['unknown','장착자 미확인'],['duplicat','중복 ID']]){
+    const n=Object.entries(audit).reduce((sum,[k,v])=>sum+(k.startsWith(prefix)?v.length:0),0);
+    if(n)warnings.push(label+' '+n+'건');
+  }
+  const targets=rows.filter(x=>x.group==='characters'&&selected.has(x.key));
+  const gaps=targets.filter(x=>!x.calculatedStats?.values);
+  const button=$('sheetSummary');
+  button.hidden=!desktop||!options.includeSupplemental||!targets.length||!accountState.identified;
+  button.textContent='능력치 계산 '+(targets.length-gaps.length)+'/'+targets.length+'명';
+  button.onclick=()=>openProfile('sheet',(gaps[0]??targets[0])?.id);
+  if(!button.hidden&&gaps.length)warnings.push('능력치 미확인 '+gaps.length+'명');
+  $('status').textContent=warnings.join(' · ');
+  $('exportCounts').textContent=count?totals.join(' · '):!purpose()?'내보낼 목적을 선택하세요.':targeted()?'캐릭터를 선택하세요.':'내보낼 항목을 선택하세요.';
+  $('exportStatus').textContent=count?count+'개 선택':'';
+  $('saveExport').disabled=$('previewExport').disabled=!count;
 }
 async function exportData(request){
   if(desktop)return desktop.exportSelectedInventory(request);
@@ -573,116 +689,270 @@ async function exportData(request){
     extension:request.format==='html'?'html':request.format==='markdown'?'md':'json'};
 }
 async function downloadSelection(){
-  const request=requestForExport();if(!request.keys.length)return;
+  const request=requestForExport();const count=resolveSelection(catalog,request).keys.length;if(!count)return;
   const button=$('saveExport');button.disabled=true;
   try{
     if(desktop){
       const result=await desktop.saveSelectedInventory(request);
       $('exportStatus').textContent=result
-        ? '저장 완료 · '+request.keys.length+'개 · '+result.path:'저장 취소';
+        ? '저장 완료 · '+count+'개 · '+result.path.split(/[\\/]/).pop():'저장 취소';
     }else{
       const result=await exportData(request);
       const blob=new Blob([result.text],{type:request.format==='html'?'text/html;charset=utf-8':'text/plain;charset=utf-8'});
       const url=URL.createObjectURL(blob);
       const anchor=make('a');anchor.href=url;anchor.download='hsr-account-selected.'+result.extension;
       anchor.click();URL.revokeObjectURL(url);
-      $('exportStatus').textContent='선택한 '+request.keys.length+'개 파일 다운로드 요청 완료';
+      $('exportStatus').textContent='선택한 '+count+'개 파일 다운로드 요청 완료';
     }
-  }catch(error){$('exportStatus').textContent='저장 실패: '+error.message;}
+  }catch(error){$('exportStatus').textContent='저장 실패: '+friendly(error);}
   finally{button.disabled=false;}
 }
-async function loadAccount(){
-  const status=$('accountStatus');
-  try{
-    accountState=desktop?await desktop.getState():await (async()=>{
-      const r=await fetch('/api/state');if(!r.ok)throw new Error(await r.text());return r.json();
-    })();
-    if(!accountState.ready&&desktop){
-      throw new Error('게임 자료 갱신과 계정 JSON 가져오기를 완료하세요.');
-    }
-    catalog=desktop?await desktop.getInventoryCatalog():await (async()=>{
-      const r=await fetch('/api/inventory/catalog');if(!r.ok)throw new Error(await r.text());return r.json();
-    })();
-    const previous=new Map([...views].map(([id,v])=>[id,new Set(v.selected)]));
-    views.clear();$('tabPanels').replaceChildren();
-    for(const group of GROUPS){
-      const rows=catalog.rows.filter(row=>row.group===group.id);
-      const view=createView(group,rows);
-      for(const row of rows)if(previous.get(group.id)?.has(row.key))view.selected.add(row.key);
-      views.set(group.id,view);$('tabPanels').append(view.root);renderView(view);
-    }
-    status.textContent='게임 '+catalog.metadata.gameVersion+' · '+GROUPS.map(g=>
-      g.label+' '+(catalog.counts[g.id]??0)).join(' · ');
-    $('analysisPreferences').value=accountState.analysisPreferences?.text??'';
-    renderGroupCheckboxes();renderTabs();renderExportSummary();
-  }catch(error){
-    status.textContent='계정 자료를 준비하세요: '+error.message;
-    catalog=null;views.clear();$('tabPanels').replaceChildren();
-    renderGroupCheckboxes();renderTabs();renderExportSummary();
-  }
+async function state(){
+  if(desktop)return desktop.getState();
+  const r=await fetch('/api/state');
+  if(!r.ok)throw Error(await r.text());
+  return r.json();
 }
-$('enableAllGroups').addEventListener('click',()=>{
-  for(const group of GROUPS)enabled.add(group.id);
-  renderGroupCheckboxes();renderTabs();renderExportSummary();
-});
-$('disableAllGroups').addEventListener('click',()=>{
-  enabled.clear();renderGroupCheckboxes();renderTabs();renderExportSummary();
-});
-$('clearSelections').addEventListener('click',()=>{
-  for(const view of views.values()){view.selected.clear();renderView(view);}
+async function loadAccount(auto=false){
+  accountState=await state();
+  $('more').hidden=!desktop;
+  $('importArchive').disabled=!accountState.gameReady;
+  if(!accountState.ready){
+    if(accountState.partial)notify('기존 파일은 부분 자료입니다. 누락된 목록 · '+accountState.partial.join(', '));
+    const game=accountState.gameReady;
+    $('accountStatus').textContent=game?'게임 '+accountState.version:'게임 자료 필요';
+    $('welcome').textContent=game?'계정 자료를 가져오세요':'게임 자료 준비';
+    $('intro').textContent=!desktop?'Windows 앱에서 자료를 준비하세요.':game?
+      '1. 게임을 실행하고 ‘눌러서 시작’ 화면에서 멈추세요.\n2. 아래 ‘계정 자료 갱신’을 누르고 수집기 실행을 기다리세요.\n3. 터미널에 메시지가 나오면 창을 열어 둔 채 게임에 진입하세요.\n터미널이 뜨지 않는 경우 앱의 안내에 따라 진입하세요.':
+      '캐릭터와 장비 이름을 표시하기 위해 공개 게임 자료를 내려받습니다.';
+    $('begin').textContent=game?'계정 자료 갱신':'게임 자료 다시 받기';
+    $('begin').hidden=!desktop;
+    if(auto&&desktop&&!game&&!accountState.smokeMode)await sync();
+    return;
+  }
+  catalog=desktop?await desktop.getInventoryCatalog():await (await fetch('/api/inventory/catalog')).json();
+  quickByPurpose.clear();selections.clear();views.clear();$('tabPanels').replaceChildren();
+  directTab=activeGroup='characters';lastPurpose='';
+  $('purpose').value='';$('limit').checked=false;
+  for(const group of GROUPS){
+    const rows=catalog.rows.filter(row=>row.group===group.id);
+    const view=createView(group,rows);
+    views.set(group.id,view);$('tabPanels').append(view.root);renderView(view);
+  }
+  $('start').hidden=true;
+  $('workspace').hidden=$('foot').hidden=$('account').hidden=false;
+  $('refresh').hidden=!desktop;
+  $('warpRefresh').hidden=!desktop||!accountState.identified;
+  $('accountStatus').textContent='가져온 시각 '+date(accountState.importedAt)+' · 캐릭터 '+catalog.counts.characters+'명 · 게임 '+catalog.metadata.gameVersion;
+  if(!desktop)$('notice').textContent='자동 수집과 워프·능력치 수정은 Windows 앱에서 지원합니다.';
+  showPurpose();
+}
+const date=t=>t?new Date(t).toLocaleString('ko-KR'):'미확인';
+const friendly=error=>error.message.replace(/^Error invoking remote method '[^']+': (?:\w+Error|Error): /,'');
+const notify=text=>$('notice').textContent=text;
+async function sync(){
+  $('more').open=false;
+  $('begin').disabled=true;
+  $('progress').querySelector('h2').textContent='게임 자료 갱신';
+  $('step').textContent='게임 자료를 내려받는 중…';$('cancel').hidden=true;$('progress').showModal();
+  try{await desktop.syncGame();await loadAccount();notify('게임 자료 갱신 완료');}
+  catch(e){notify('게임 자료 갱신 실패 · '+friendly(e));}
+  finally{$('progress').close();$('begin').disabled=false;}
+}
+function confirmChange(){
+  return ![...selections.values(),...Array.from(views.values(),v=>v.selected)].some(v=>v.size)||
+    confirm('새 자료가 적용되면 현재 선택이 초기화됩니다. 계속할까요?');
+}
+async function refresh(file=false){
+  $('more').open=false;
+  if(!confirmChange())return;
+  $('progress').querySelector('h2').textContent=file?'파일에서 가져오기':'계정 자료 갱신';
+  $('step').textContent=file?'계정 파일 확인 중…':'수집기를 준비하고 있습니다. 게임의 ‘눌러서 시작’ 화면에서 기다려 주세요.';
+  $('cancel').hidden=file;$('progress').showModal();
+  try{
+    const result=file?await desktop.importArchive():await desktop.collect();
+    if(!result)return;
+    await loadAccount();
+    notify('갱신 완료 · '+GROUPS.map(g=>g.label+' '+result.counts[g.id]).join(' · '));
+  }catch(e){notify(friendly(e)+(catalog?' · 이전 자료와 선택을 유지합니다.':' · 다시 시도하세요.'));}
+  finally{$('progress').close();}
+}
+$('progress').oncancel=e=>{e.preventDefault();if(!$('cancel').hidden)desktop.cancel();};
+$('cancel').onclick=()=>desktop.cancel();
+if(desktop){
+  desktop.onProgress(text=>$('step').textContent=text);
+  desktop.onSyncProgress(p=>$('step').textContent='게임 자료 준비 중 '+p.done+' / '+p.total+' · '+p.filename);
+  $('warpRefresh').onclick=()=>$('warpStart').showModal();
+  $('warpDismiss').onclick=()=>$('warpStart').close();
+  $('warpGo').onclick=async()=>{
+    $('warpStart').close();
+    $('progress').querySelector('h2').textContent='워프 기록 갱신';
+    $('step').textContent='현재 계정 확인 중…';
+    $('cancel').hidden=false;$('progress').showModal();
+    try{
+      const result=await desktop.collectWarps();
+      accountState=await state();
+      renderExportSummary();
+      if($('profile').open)renderEditor(field($('editor'),'target')?.value);
+      notify('워프 기록 갱신 완료 · '+(result.added?'새 기록 '+result.added.toLocaleString()+'건':'새 기록 0건 (최신 상태)')+' · 누적 '+result.count.toLocaleString()+'건');
+    }catch(e){
+      const message=friendly(e)+' · 기존 워프 기록을 유지합니다.';
+      if($('profile').open)$('message').textContent=message;
+      else notify(message);
+    }finally{$('progress').close();}
+  };
+  $('syncGame').onclick=()=>confirmChange()&&sync();
+  $('refresh').onclick=()=>refresh();
+  $('begin').onclick=()=>accountState.gameReady?refresh():sync();
+  $('importArchive').onclick=()=>refresh(true);
+}
+$('purpose').onchange=()=>{$('limit').checked=false;showPurpose();};
+$('limit').onchange=showPurpose;
+for(const id of ['spare','options','exportFormat'])$(id).onchange=renderExportSummary;
+$('clearSelections').onclick=()=>{
+  for(const v of views.values()){v.selected.clear();renderView(v);}
   renderExportSummary();
+};
+document.addEventListener('click',e=>{
+  for(const d of document.querySelectorAll('details[open]'))if(!d.contains(e.target)||e.target.closest('.menu button'))d.open=false;
 });
-$('previewExport').addEventListener('click',async()=>{
-  const request=requestForExport();if(!request.keys.length)return;
-  const button=$('previewExport');button.disabled=true;
+$('preview').onclose=()=>$('previewExport').focus();
+$('closePreview').onclick=()=>$('preview').close();
+$('previewExport').onclick=async()=>{
+  const request=requestForExport();
+  const token=JSON.stringify(request);
+  $('previewExport').disabled=true;
   try{
     const result=await exportData(request);
-    $('previewText').value=request.format==='html'
-      ? 'HTML은 파일 저장 후 브라우저에서 열거나 인쇄할 수 있습니다.'
-      : result.text.slice(0,20000)+(result.text.length>20000?'\n\n…미리보기 20,000자 제한 (저장 파일은 전체 내용)':'');
-    $('exportStatus').textContent='미리보기 생성 완료 · '+request.keys.length+'개 선택';
-  }catch(error){$('exportStatus').textContent='미리보기 실패: '+error.message;}
-  finally{button.disabled=false;}
-});
-$('saveExport').addEventListener('click',downloadSelection);
-$('savePreferences').addEventListener('click',async()=>{
-  const button=$('savePreferences');button.disabled=true;
-  try{
-    const result=desktop
-      ? await desktop.saveAnalysisPreferences($('analysisPreferences').value)
-      : await (async()=>{
-        const response=await fetch('/api/preferences',{
-          method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({text:$('analysisPreferences').value}),
-        });
-        if(!response.ok)throw new Error(await response.text());
-        return response.json();
-      })();
-    $('preferenceStatus').textContent='저장 완료 · '+result.updatedAt;
-  }catch(error){$('preferenceStatus').textContent='저장 실패: '+error.message;}
-  finally{button.disabled=false;}
-});
-if(desktop){
-  $('desktopToolbar').hidden=false;
-  desktop.onSyncProgress(progress=>{
-    $('accountStatus').textContent='게임 자료 갱신 '+progress.done+'/'+progress.total+' · '+progress.filename;
-  });
-  $('syncGame').addEventListener('click',async()=>{
-    const button=$('syncGame');button.disabled=true;
-    try{await desktop.syncGame();await loadAccount();}
-    catch(error){$('accountStatus').textContent='게임 자료 갱신 실패: '+error.message;}
-    finally{button.disabled=false;}
-  });
-  $('importArchive').addEventListener('click',async()=>{
-    const button=$('importArchive');button.disabled=true;
-    try{const result=await desktop.importArchive();if(result)await loadAccount();}
-    catch(error){$('accountStatus').textContent='계정 파일 가져오기 실패: '+error.message;}
-    finally{button.disabled=false;}
-  });
+    if(token!==JSON.stringify(requestForExport()))return;
+    $('previewText').value=result.text.slice(0,20000)+(result.text.length>20000?'\n…앞 20,000자만 표시합니다. 파일에는 전체 내용이 저장됩니다.':'');
+    $('exportStatus').textContent='미리보기 생성 완료 · '+resolveSelection(catalog,request).keys.length+'개 선택';
+    $('preview').showModal();
+  }catch(e){$('exportStatus').textContent=friendly(e);}
+  finally{$('previewExport').disabled=!resolveSelection(catalog,requestForExport()).keys.length;}
+};
+$('saveExport').onclick=downloadSelection;
+function openProfile(section,selected){
+  $('section').value=section;
+  $('section').disabled=!desktop;
+  $('source').textContent=catalog.metadata.scannerSource+' v'+catalog.metadata.scannerVersion+' · 스캔 시각 '+date(catalog.metadata.scannedAt)+' · 게임 자료 동기화 '+date(catalog.metadata.gameSyncedAt);
+  renderEditor(selected);$('profile').showModal();
 }
-renderGroupCheckboxes();
-renderTabs();
-renderExportSummary();
-await loadAccount();
-</script>
-</body></html>
+$('account').onclick=()=>openProfile('prefs');
+$('missing').onclick=()=>openProfile('warp');
+$('closeProfile').onclick=()=>$('profile').close();
+$('section').onchange=()=>renderEditor();
+function renderEditor(selected){
+  const form=$('editor'),mode=$('section').value;
+  form.replaceChildren();$('message').textContent='';
+  if(!accountState.identified){$('message').textContent='계정을 식별할 수 없어 기록을 연결하지 않습니다.';return;}
+  function command(label,action,primary=false){
+    const b=make('button',primary?'primary':'',label);
+    b.onclick=async()=>{
+      form.inert=true;
+      try{
+        if(await action()===null)return;
+        accountState=await state();renderEditor(form.querySelector('select')?.value);
+        renderExportSummary();$('message').textContent='반영했습니다.';
+      }catch(e){$('message').textContent=friendly(e);}
+      finally{form.inert=false;}
+    };
+    return b;
+  }
+  if(mode==='prefs'){
+    const text=make('textarea');text.id='analysisPreferences';text.maxLength=4000;
+    text.value=accountState.analysisPreferences?.text??'';
+    text.placeholder='예) 장비 재배치 제한, 사용하고 싶은 캐릭터';
+    form.append(make('p','','외부 AI에 전달할 조건입니다. 저장 전에 개인정보가 없는지 확인하세요.'),text,
+      command('개인 조건 저장',async()=>{
+        if(desktop)return desktop.saveAnalysisPreferences(text.value);
+        const r=await fetch('/api/preferences',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text.value})});
+        if(!r.ok)throw Error(await r.text());
+      },true));
+    return;
+  }
+  const warp=mode==='warp';
+  const choices=warp?Object.entries(accountState.warpPools).map(([id,x])=>[id,x.name]):accountState.characters.map(c=>[c.id,c.name]);
+  const target=singleSelect('target',choices);if(selected)target.value=selected;
+  target.onchange=()=>renderEditor(target.value);form.append(target);
+  const id=target.value;if(!id)return;
+  const line=make('div','line');
+  if(warp){
+    const spec=accountState.warpPools[id],record=accountState.warpState.pools[id];
+    const history=accountState.warpHistory;
+    const auto=history?.pools[id];
+    const summary=make('div','line');
+    summary.append(make('strong','grow',history?'자동 조회 · '+date(history.updatedAt):'아직 조회한 기록이 없습니다.'));
+    const update=make('button','','워프 기록 갱신');
+    update.onclick=()=>$('warpStart').showModal();
+    summary.append(update);form.append(summary);
+    if(auto){
+      const status=auto.guarantee==='yes'?'다음 픽업 확정':auto.guarantee==='no'?'다음 픽업 미확정':'확정 여부 미확인';
+      const stack=auto.pity==null?'스택 미확인':'5성 이후 '+auto.pity+'회';
+      form.append(make('p','',['누적 '+auto.count.toLocaleString()+'회',id==='departure'?'초보자 워프':stack,
+        spec.guarantee?status:null].filter(Boolean).join(' · ')));
+      if(auto.recentFiveStars.length){
+        const details=make('details');
+        const latest=auto.recentFiveStars[0];
+        details.append(make('summary','','최근 5성 · '+(latest.name??latest.itemId)+' · '+latest.time.slice(0,10)));
+        for(const x of auto.recentFiveStars)details.append(make('div','',x.time+'　'+(x.name??x.itemId)));
+        form.append(details);
+      }
+      form.append(make('small','', (auto.possibleGap?'기록에 공백이 있을 수 있습니다. ':'')+
+        '조회 기간 이전과 최근 기록은 누락될 수 있습니다. 픽업 확정 여부는 4.7 기준 추정값입니다.'));
+    }
+    form.append(make('strong','','수동 기록'));
+    const pity=numericInput('pity','미확인');pity.value=record?.pity??'';pity.max=spec.maxPity;pity.step=1;
+    const guarantee=singleSelect('guarantee',[['unknown','미확인'],['yes','확정'],['no','미확정']]);
+    guarantee.value=record?.guarantee??'unknown';guarantee.disabled=!spec.guarantee;
+    const inputs=make('div','line');
+    labeledInput(inputs,'스택 (0~'+spec.maxPity+')',pity);
+    if(spec.guarantee)labeledInput(inputs,'확정 여부',guarantee);
+    form.append(inputs);
+    form.append(make('small','',record?'수동 기록 시각 '+date(record.recordedAt):'수동 기록 없음'));
+    line.append(command('수동 기록 저장',()=>desktop.saveWarpPool(id,{pity:pity.valueAsNumber,guarantee:guarantee.value}),true),
+      command('수동 기록 삭제',()=>desktop.clearWarpPool(id)));
+  }else{
+    const row=catalog.rows.find(x=>x.group==='characters'&&x.id===id);
+    const calc=row?.calculatedStats;
+    const equipment=new Map();
+    for(const key of row?.equipment??[]){
+      const item=catalog.rows.find(x=>x.key===key);
+      if(item)equipment.set(item.name,1+(equipment.get(item.name)??0));
+    }
+    const names={healing:'치유량 보너스',elation:'환락도',healing_received:'받는 치유량',physical_dmg:'물리 피해',
+      fire_dmg:'화염 피해',ice_dmg:'얼음 피해',thunder_dmg:'번개 피해',wind_dmg:'바람 피해',quantum_dmg:'양자 피해',imaginary_dmg:'허수 피해'};
+    form.append(make('strong','','비전투 계산값'));
+    if(calc?.values){
+      const panel=make('div','sheet-grid');
+      for(const [key,value] of Object.entries(calc.values)){
+        if(!value&&names[key])continue;
+        const spec=accountState.characterStatFields[key],cell=make('div');
+        const text=value.toLocaleString('ko-KR',{maximumFractionDigits:4})+(spec?.unit==='flat'?'':'%');
+        cell.append(make('small','',spec?.name??names[key]??key),make('strong','',text));
+        const base=calc.baseValues?.[key];
+        if(Number.isFinite(base)){
+          const added=value-base;
+          cell.append(make('small','',Math.floor(base)+' '+(added>=0?'+':'−')+Math.floor(Math.abs(added)+1e-8)));
+        }
+        panel.append(cell);
+      }
+      form.append(panel,make('small','','기본값과 추가값은 각각 정수로 표시합니다. 전투 중 발동하는 효과는 제외합니다.'));
+    }else form.append(make('p','','미확인 · '+(calc?.missingEffects?.join(', ')||'계산 자료 없음')));
+    form.append(make('small','','장착 장비 · '+([...equipment].map(([name,n])=>n===1?name:name+' ×'+n).join(', ')||'없음')));
+    const grid=make('div');grid.id='stats';const entry=accountState.characterStats[id];
+    for(const [key,spec] of Object.entries(accountState.characterStatFields)){
+      const n=numericInput(key,'미수집');n.value=entry?.manual?.values[key]??'';
+      labeledInput(grid,spec.name+(spec.unit==='%'?' (%)':''),n);
+    }
+    const changed=[entry?.manual,entry?.showcase].some(x=>x?.sameEquipmentAsLocalScanAtEntry===false);
+    const manual=make('details','observations');
+    manual.append(make('summary','','수동 입력 및 전시 자료'),grid,make('small','','수동 기록 '+date(entry?.manual?.recordedAt)+' · 전시 가져오기 '+date(entry?.showcase?.importedAt)+(changed?' · 기록 시점과 장비가 다릅니다':' · 실제 관측 장비 일치 여부 미확인')));
+    form.append(manual);
+    line.append(command('능력치 저장',()=>desktop.saveManualSheet(id,Object.fromEntries([...grid.querySelectorAll('input')].filter(n=>n.value!=='').map(n=>[n.dataset.field,n.valueAsNumber]))),true),
+      command('수동 기록 삭제',()=>desktop.clearManualSheet(id)),command('전시 JSON 가져오기…',()=>desktop.importSavedShowcase()));
+  }
+  (warp?form:form.querySelector('.observations')).append(line);
+}
+try{await loadAccount(true);}catch(e){notify(friendly(e));}
+</script></body></html>

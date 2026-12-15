@@ -4,6 +4,8 @@ const { writeFile, readFile } = require('node:fs/promises');
 const { mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 
+// Portable launchers change cwd. Resolve the normal account root before isolating smoke output.
+const accountRoot = app.isPackaged ? app.getPath('userData') : process.cwd();
 const smokeTest = process.argv.includes('--smoke-test');
 const realAccountSmoke = process.argv.includes('--smoke-real-account');
 const smokeMode = smokeTest || realAccountSmoke;
@@ -32,7 +34,7 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     // Development reuses existing local CLI files; packaged EXE uses private user storage.
-    const userRoot = realAccountSmoke ? process.cwd() : (smokeRoot ?? (app.isPackaged ? app.getPath('userData') : process.cwd()));
+    const userRoot = realAccountSmoke ? accountRoot : (smokeRoot ?? accountRoot);
     const [{ getDesktopState, getInventoryCatalog, exportSelectedInventory, saveAccountAnalysisPreferences }, { importAccountArchive }, { syncGameData }] =
       await Promise.all([
         import('./desktop-service.mjs'),
@@ -47,7 +49,7 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
       height: 850,
       minWidth: 900,
       minHeight: 650,
-      backgroundColor: '#101827',
+      backgroundColor: '#f5f6f8',
       autoHideMenuBar: true,
       webPreferences: {
         preload: join(__dirname, 'desktop-preload.cjs'),
@@ -60,7 +62,32 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
     win.webContents.on('will-navigate', (event) => event.preventDefault());
 
     let syncing = false;
-    ipcMain.handle('hsr:state', () => getDesktopState(userRoot));
+    let capture;
+    const service = await import('./desktop-service.mjs');
+    const { collect } = await import('./collection.mjs');
+    const { collectWarps } = await import('./warp-collection.mjs');
+    const cancel = () => capture?.abort();
+    win.on('closed', cancel);
+    ipcMain.handle('hsr:cancel', cancel);
+    async function refresh(run) {
+      if (capture || syncing) throw Error('이미 갱신 중입니다.');
+      capture = new AbortController();
+      try {
+        return await run(userRoot, text => {
+          if (!win.isDestroyed()) win.webContents.send('hsr:progress', text);
+        }, capture.signal);
+      } finally { capture = null; }
+    }
+    ipcMain.handle('hsr:collect', () => refresh(collect));
+    ipcMain.handle('hsr:collect-warps', () => refresh(collectWarps));
+    for (const name of ['saveWarpPool','clearWarpPool','saveManualSheet','clearManualSheet'])
+      ipcMain.handle('hsr:' + name, (_, id, values) => service[name](userRoot, id, values));
+    ipcMain.handle('hsr:showcase', async () => {
+      const choice = await dialog.showOpenDialog(win, { title:'MiHoMo 전시 JSON 선택',
+        properties:['openFile'], filters:[{ name:'JSON', extensions:['json'] }] });
+      return choice.canceled ? null : service.importSavedShowcase(userRoot, choice.filePaths[0]);
+    });
+    ipcMain.handle('hsr:state', async () => ({ ...await getDesktopState(userRoot), smokeMode }));
     ipcMain.handle('hsr:inventory-catalog', () => getInventoryCatalog(userRoot));
     ipcMain.handle('hsr:inventory-export', (_, request) => exportSelectedInventory(userRoot, request));
     ipcMain.handle('hsr:inventory-save', async (_, request) => {
@@ -81,6 +108,7 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
     ipcMain.handle('hsr:analysis-preferences-save', (_, text) =>
       saveAccountAnalysisPreferences(userRoot, text));
     ipcMain.handle('hsr:import', async () => {
+      if (capture || syncing) throw Error('갱신 중입니다.');
       const choice = await dialog.showOpenDialog(win, {
         title: 'Reliquary Archiver / HSR-Scanner JSON 선택',
         properties: ['openFile'],
@@ -90,7 +118,7 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
       return importAccountArchive(choice.filePaths[0], userRoot);
     });
     ipcMain.handle('hsr:sync', async (event) => {
-      if (syncing) throw new Error('동기화가 이미 진행 중입니다.');
+      if (syncing || capture) throw new Error('동기화가 이미 진행 중입니다.');
       syncing = true;
       try {
         const data = await syncGameData(userRoot, (progress) => {
@@ -126,7 +154,8 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
           return {
             preload: !!api,
             emptyAccount: state.ready === false,
-            groups: document.querySelectorAll('#groupCheckboxes input[type=checkbox]').length === 5,
+            groups: document.querySelectorAll('#purpose option').length === 8,
+            warps: typeof api.collectWarps === 'function' && !!document.getElementById('warpRefresh'),
             import: !!document.getElementById('importArchive'),
             noLegacyPanels: !document.getElementById('legacyOptions') &&
               !document.getElementById('fullAccountPanel'),
@@ -142,7 +171,7 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
           { key: 'character:0', group: 'characters', id: '1308', name: '아케론',
             rarity: 5, level: 80, eidolon: 2, element: 'Thunder', elementName: '번개',
             path: 'Warlock', pathName: '공허' },
-          { key: 'character:1', group: 'characters', id: '1401', name: '테스트 캐릭터',
+          { key: 'character:1', group: 'characters', id: '1401', name: '테스트 캐릭터 이름이 아주 길 때 잘림과 스크롤을 확인합니다',
             rarity: 4, level: 50, eidolon: 0, element: 'Wind', elementName: '바람',
             path: 'Shaman', pathName: '화합' },
           { key: 'lightCone:0', group: 'lightCones', id: '21015', name: '광추 A',
@@ -176,7 +205,7 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
           rows: mockRows,
         };
         const mockState = {
-          ready: true, version: '4.7.0',
+          ready: true, identified:true, version: '4.7.0',
           analysisPreferences: { text: '스모크 테스트 개인 조건' },
         };
         ipcMain.removeHandler('hsr:state');
@@ -222,8 +251,16 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
           };
           await waitFor(() => panel('characters') &&
             panel('materials')?.querySelectorAll('tbody tr').length === 50, '모든 탭/50개 페이지');
-          ensure(document.querySelectorAll('#groupCheckboxes input[type=checkbox]').length === 5,
-            '자료 종류 5개 체크박스 누락');
+          document.getElementById('warpRefresh').click();
+          ensure(document.getElementById('warpStart').open, '워프 기록 안내 누락');
+          document.getElementById('warpDismiss').click();
+          ensure(!document.getElementById('warpStart').open, '워프 기록 취소 실패');
+          change(document.getElementById('purpose'),'direct');
+          ensure(document.querySelectorAll('#tabBar [role=tab]').length===5,'탭 누락');
+          const maxCharacters = panel('characters').querySelector('[data-quick=max]');
+          maxCharacters.click();
+          ensure(panel('characters').querySelectorAll('tbody input').length===1,'최대 레벨 검색 실패');
+          maxCharacters.click();
           const originalCones = panel('lightCones').querySelector('.count').textContent;
           fill(field('characters', 'query'), '아케론');
           ensure(panel('characters').querySelector('.count').textContent.includes('검색 1개'),
@@ -269,23 +306,24 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
           act('materials', 'next').click();
           ensure(panel('materials').querySelectorAll('tbody tr').length === 5,
             '두 번째 페이지 건수 오류');
-          const toggle = document.querySelector('#groupCheckboxes [data-group="materials"]');
-          toggle.click();
-          ensure(!document.querySelector('#tabBar [data-group="materials"]'),
-            '종류 체크 해제 후 탭이 남아 있음');
-          ensure(document.getElementById('exportStatus').textContent.includes('5개 선택'),
-            '종류 체크 해제 후 출력 후보에서 재료를 제외하지 않음');
-          toggle.click();
-          ensure(document.querySelector('#tabBar [data-group="materials"]'),
-            '종류 재체크 후 탭 복원 실패');
-          ensure(panel('materials').querySelector('.count').textContent.includes('선택 55개'),
-            '종류 체크 해제/재활성화로 선택 상태가 사라짐');
+          change(document.getElementById('purpose'),'gacha');
+          ensure(document.getElementById('exportStatus').textContent.includes('4개 선택'),'목적 분리 실패');
+          const quick = key => document.querySelector('#summary [data-group=characters] [data-quick="'+key+'"]').click();
+          quick('4');quick('max');
+          ensure(document.getElementById('exportStatus').textContent.includes('2개 선택'),'0건 필터 실패');
+          quick('5');
+          ensure(document.getElementById('exportStatus').textContent.includes('3개 선택'),'성급 복수 선택 실패');
+          quick('max');
+          ensure(document.getElementById('exportStatus').textContent.includes('4개 선택'),'레벨 필터 해제 실패');
+          change(document.getElementById('purpose'),'direct');
+          ensure(panel('materials').querySelector('.count').textContent.includes('선택 55개'),'목적 전환 후 선택 소실');
           switchTab('characters');
           ensure(panel('characters').querySelector('.count').textContent.includes('선택 2개'),
             '탭 이동으로 캐릭터 선택이 사라짐');
           document.getElementById('previewExport').click();
           await waitFor(() => document.getElementById('previewText').value.includes('"orderKeys"'),
             'IPC 미리보기');
+          document.getElementById('closePreview').click();
           document.getElementById('saveExport').click();
           await waitFor(() => document.getElementById('exportStatus').textContent.includes('저장 완료'),
             'IPC 선택 파일 저장');
@@ -293,7 +331,7 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
             categories: 5, uniqueSearches: true, persistentSort: true,
             retainedSelections: true, relicFilters: true, ornamentFilters: true,
             pagination: true, pageWideBulkSelect: true,
-            hiddenGroupExclusion: true, preview: true, save: true,
+            purposeIsolation: true, preview: true, save: true,
           };
         })()`);
         if (!Object.values(interaction).every(value => value === true || value === 5)) {

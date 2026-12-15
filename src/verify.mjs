@@ -1,3 +1,4 @@
+import { exportPurpose } from './purpose-export.mjs';
 import assert from 'node:assert/strict';
 import { loadAccountData } from './account-files.mjs';
 import { buildAiReport, toAiMarkdown } from './ai-report.mjs';
@@ -76,7 +77,7 @@ assert.equal(accountBundle.manifest.files.filter(file => file.file.startsWith('0
 assert.ok(!JSON.stringify(accountBundle.files).includes(String(scanner.metadata?.uid ?? 'never-match')),
   '전체 계정 출력에 UID가 포함됐습니다.');
 
-// Confirm selective browsing against the REAL 75/445/2649 account, not a synthetic fixture.
+// Confirm selective browsing against the current account.
 const catalog = buildInventoryCatalog(complete);
 assert.equal(catalog.counts.characters, scanner.characters.length);
 assert.equal(catalog.counts.lightCones, scanner.light_cones.length);
@@ -119,3 +120,48 @@ console.log(`통합 검증 통과: 게임 ${manifest.version}, 캐릭터 ${match
 console.log(`AI용 실제 데이터 출력: 캐릭터 1명, 장착 유물 주옵션 ${derivedRelics.length}/${actualRelics.length}개 값 연결, 조건별 미장착 유물 필터 ${specific.candidates.matching}개 일치/1개 출력, UID 제외 확인`);
 console.log(`전체 계정 AI 자료 검증: 캐릭터 ${complete.characters.length}명 / 광추 ${complete.lightCones.length}개 / 유물 ${complete.relics.length}개, 분할 파일 ${Object.keys(accountBundle.files).length}개, 누락 0개·UID 제외`);
 console.log(`탐색·선택 출력 검증: 캐릭터 ${catalog.counts.characters}명 / 광추 ${catalog.counts.lightCones}개 / 유물 ${catalog.counts.relics}개 / 장신구 ${catalog.counts.ornaments}개 / 재료 ${catalog.counts.materials}종, 실제 필터·JSON·Markdown·HTML 정상`);
+
+const started = performance.now();
+const compactText = exportPurpose(complete, tables, { purpose:'all', format:'compact' }).text;
+const elapsed = Math.round(performance.now()-started);
+const compact = JSON.parse(compactText);
+const detailed = exportPurpose(complete, tables, { purpose:'all', format:'json' }).text;
+assert.deepEqual(compact.selection.counts,catalog.counts);
+for (const c of compact.characters) {
+  const sheet=c.calculatedStats;
+  assert.deepEqual(sheet,complete.supplemental.calculatedStats[c.key]);
+  if (sheet.status==='complete') {
+    assert.ok(Object.values(sheet.values).every(Number.isFinite));
+    assert.ok(sheet.values.spd>0);
+  } else {
+    assert.equal(sheet.values,null);
+    assert.ok(sheet.missingEffects.length);
+  }
+}
+console.log('비전투 능력치 계산',compact.characters.length-compact.coverage.missingStats.length,'/',compact.characters.length);
+assert.deepEqual(compact.resources.gacha,complete.resources.gacha);
+for (const [group,items] of [['lightCones',scanner.light_cones],['relics',scanner.relics]]) {
+  const rows = group === 'lightCones' ? compact.lightCones : [...compact.relics,...compact.ornaments];
+  assert.equal(rows.length,items.length);
+  assert.equal(rows.filter(x=>x.equippedBy.status==='unequipped').length,items.filter(x=>!x.location).length);
+  for (const row of rows) {
+    const i = Number(row.key.split(':')[1]);
+    assert.equal(row.equippedBy.characterId,items[i].location ? String(items[i].location) : null);
+    if (group === 'relics') {
+      assert.deepEqual(row.mainstatDetail,complete.relics[i].mainstatDetail);
+      assert.deepEqual(row.substats.map(x=>[x.key,x.value,x.unit]),
+        complete.relics[i].substats.map(x=>[x.key,x.value,x.unit??'unknown']));
+    }
+  }
+}
+const gacha = JSON.parse(exportPurpose(complete,tables,{ purpose:'gacha',format:'compact' }).text);
+for (const ticket of ['101','102']) {
+  const original = scanner.materials.find(m=>String(m.id)===ticket);
+  const entry = gacha.resources.materials.find(m=>m.id===ticket);
+  assert.equal(entry?.count,original?.count);
+}
+assert.equal(compact.resources.materials.length,scanner.materials.length);
+assert.ok(!compactText.includes(String(scanner.metadata?.uid??'never-match')),'간결형 UID 제외 실패');
+console.log('전체 JSON 대조 통과', { compactBytes:Buffer.byteLength(compactText),
+  detailedBytes:Buffer.byteLength(detailed), compactMs:elapsed,
+  missingMaterials:scanner.materials.length-materialMatches });

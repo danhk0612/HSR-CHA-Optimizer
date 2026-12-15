@@ -1,6 +1,15 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('hsrDesktop', {
+  collectWarps: () => ipcRenderer.invoke('hsr:collect-warps'),
+  collect: () => ipcRenderer.invoke('hsr:collect'),
+  cancel: () => ipcRenderer.invoke('hsr:cancel'),
+  onProgress: callback => ipcRenderer.on('hsr:progress', (_, text) => callback(text)),
+  saveWarpPool: (name, values) => ipcRenderer.invoke('hsr:saveWarpPool', name, values),
+  clearWarpPool: name => ipcRenderer.invoke('hsr:clearWarpPool', name),
+  saveManualSheet: (id, values) => ipcRenderer.invoke('hsr:saveManualSheet', id, values),
+  clearManualSheet: id => ipcRenderer.invoke('hsr:clearManualSheet', id),
+  importSavedShowcase: () => ipcRenderer.invoke('hsr:showcase'),
   getState: () => ipcRenderer.invoke('hsr:state'),
   getInventoryCatalog: () => ipcRenderer.invoke('hsr:inventory-catalog'),
   exportSelectedInventory: (request) => ipcRenderer.invoke('hsr:inventory-export', request),

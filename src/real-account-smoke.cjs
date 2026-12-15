@@ -55,11 +55,10 @@ async function runRealAccountSmoke({ win, root, smokeRoot, getDesktopState, getI
     };
     const kinds = ['characters', 'lightCones', 'relics', 'ornaments', 'materials'];
     await waitFor(() => kinds.every(kind => panel(kind)) &&
-      panel('materials').querySelectorAll('tbody input[type=checkbox]').length === 50,
-      '종류별 탭 및 재료 50개 로드');
-    ensure(document.querySelectorAll('#groupCheckboxes input:checked').length === 5,
-      '자료 종류 5개가 모두 선택되지 않았습니다.');
-
+      panel('materials').querySelectorAll('tbody input[type=checkbox]').length === Math.min(50, ${catalog.counts.materials}),
+      '종류별 탭 및 재료 첫 페이지 로드');
+    setSelect(document.getElementById('purpose'),'direct');
+    ensure(document.querySelectorAll('#tabBar [role=tab]').length === 5, '탭 누락');
     switchTab('characters');
     setSelect(field('characters', 'sortBy'), 'level');
     setSelect(field('characters', 'direction'), 'desc');
@@ -86,21 +85,30 @@ async function runRealAccountSmoke({ win, root, smokeRoot, getDesktopState, getI
     ensure(relicSetFilter.checked, '장신구 탭 방문으로 유물 필터가 초기화됐습니다.');
 
     switchTab('materials');
-    ensure(panel('materials').querySelectorAll('tbody input[type=checkbox]').length === 50,
+    ensure(panel('materials').querySelectorAll('tbody input[type=checkbox]').length === Math.min(50, ${catalog.counts.materials}),
       '재료 첫 페이지 항목 수 오류');
     pickTwo('materials');
-    action('materials', 'next').click();
+    if (${catalog.counts.materials} > 50) action('materials', 'next').click();
     ensure(panel('materials').querySelectorAll('tbody input[type=checkbox]').length > 0,
       '재료 다음 페이지가 표시되지 않습니다.');
     ensure(count('materials').includes('선택 2개'), '페이지 이동 후 재료 선택 상태 소실');
 
-    const materialToggle = document.querySelector('#groupCheckboxes [data-group="materials"]');
-    materialToggle.click();
-    ensure(!tab('materials'), '체크 해제한 종류 탭이 남아 있습니다.');
-    ensure(document.getElementById('exportStatus').textContent.includes('8개 선택'),
-      '재료 체크 해제 후 출력에 재료가 남아 있습니다.');
-    materialToggle.click();
-    ensure(tab('materials'), '재료 종류 탭 복원 실패');
+    setSelect(document.getElementById('purpose'),'gacha');
+    ensure(document.getElementById('tabPanels').hidden, '가챠 화면 전환 실패');
+    const sheet = document.getElementById('sheetSummary');
+    if (${!!state.identified}) {
+      ensure(!sheet.hidden, '능력치 요약 누락');
+      sheet.click();
+      ensure(document.getElementById('profile').open, '능력치 상세 열기 실패');
+      const samples = ${JSON.stringify(catalog.rows.filter(c=>c.group==='characters'&&c.calculatedStats?.values)
+        .map(c=>[c.id,c.calculatedStats.values.spd.toLocaleString('ko-KR',{maximumFractionDigits:4})]))};
+      for (const [id,speed] of samples) {
+        setSelect(document.querySelector('#editor [data-field="target"]'),id);
+        ensure(document.querySelector('.sheet-grid div:nth-child(4) strong')?.textContent === speed,'속도 표시 불일치');
+      }
+      document.getElementById('closeProfile').click();
+    }
+    setSelect(document.getElementById('purpose'),'direct');
     ensure(count('materials').includes('선택 2개'), '재료 선택 상태 복원 실패');
     ensure(document.getElementById('exportStatus').textContent.includes('10개 선택'),
       '종류 5개에서 각 2개 선택 후 총수량 불일치');
@@ -122,12 +130,13 @@ async function runRealAccountSmoke({ win, root, smokeRoot, getDesktopState, getI
         document.getElementById('previewText').value.includes('# 붕괴: 스타레일'),
         'Markdown 미리보기 제목 누락');
       status.textContent = '저장 검사 준비';
+      document.getElementById('closePreview').click();
       save.click();
       await waitFor(() => status.textContent.includes('저장 완료'),
         format + ' 임시 파일 저장');
     }
     return { categories: 5, selected: 10, searchIndependent: true,
-      filtersIndependent: true, checkboxRestore: true, allFilesSaved: true };
+      filtersIndependent: true, purposeRestore: true, allFilesSaved: true };
   })()`;
   const result = await win.webContents.executeJavaScript(interactionScript);
   if (result.categories !== 5 || result.selected !== 10 ||
