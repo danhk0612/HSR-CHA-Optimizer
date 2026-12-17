@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/build-windows.yml'
+      - 'scripts/lineups/**'
 
 jobs:
   windows-portable:
