@@ -173,7 +173,45 @@ async function runRealAccountSmoke({ win, root, smokeRoot, getDesktopState, getI
   if (!htmlCheck.title || htmlCheck.sections !== 5 ||
       htmlCheck.rows !== 10 || !htmlCheck.headers || !htmlCheck.noScripts)
     throw new Error('실계정 HTML 문서 구조 검증 실패: ' + JSON.stringify(htmlCheck));
+  // Compare the same account snapshot through the actual renderer and save IPC.
+  for (const mode of ['party','all']) {
+    const preview = await win.webContents.executeJavaScript(`(async () => {
+      const el = id => document.getElementById(id);
+      const set = (id,value) => {
+        el(id).value=value;
+        el(id).dispatchEvent(new Event('change',{bubbles:true}));
+      };
+      set('purpose','${mode}');
+      set('exportFormat','compact');
+      const box=el('lineups');
+      if (box.hidden || !box.querySelector('summary')) throw Error('편성 요약 없음');
+      box.querySelector('summary').click();
+      if (box.querySelectorAll('details .team').length !== ${(catalog.lineups.teams?.length??0)+(catalog.lineups.presets?.length??0)})
+        throw Error('편성 목록 수량 불일치');
+      const wait = async check => {
+        for(let n=0;n<200;n++){
+          if(check())return;
+          await new Promise(done=>setTimeout(done,50));
+        }
+        throw Error('편성 미리보기 또는 저장 실패');
+      };
+      el('previewExport').click();
+      await wait(()=>el('preview').open);
+      const prefix=el('previewText').value.slice(0,20000);
+      el('closePreview').click();
+      el('exportStatus').textContent='';
+      el('saveExport').click();
+      await wait(()=>el('exportStatus').textContent.includes('저장 완료'));
+      return prefix;
+    })()`);
+    const saved = await readFile(join(smokeRoot,'real-selected.json'),'utf8');
+    const out = JSON.parse(saved);
+    if (!saved.startsWith(preview) || out.selection.mode !== mode ||
+        JSON.stringify(out.lineups) !== JSON.stringify(catalog.lineups))
+      throw Error('편성 미리보기와 저장 자료 불일치');
+  }
   return {
+    lineupModes:2,
     gameVersion: catalog.metadata.gameVersion,
     available: catalog.counts,
     selection: expected,

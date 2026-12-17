@@ -25,3 +25,6 @@ acheron*.json
 acheron*.md
 hsr-ai-export.json
 hsr-ai-export.md
+
+# Generated local collector for portable review builds
+/lineup-runtime/

@@ -1,13 +1,13 @@
-# Windows 사용 설명서 · 0.2.0
+# Windows 사용 설명서 · 0.3.0
 
-[다운로드](https://github.com/danhk0612/HSR-CHA-Optimizer/releases/tag/v0.2.0) · [계정 수집](#start) · [워프 기록](#warp) · [필터와 저장](#export) · [능력치](#stats) · [백업과 복구](#privacy) · [문제 해결](#help)
+[다운로드](https://github.com/danhk0612/HSR-CHA-Optimizer/releases/tag/v0.3.0) · [계정 수집](#start) · [워프 기록](#warp) · [필터와 저장](#export) · [능력치](#stats) · [백업과 복구](#privacy) · [문제 해결](#help)
 
 화면 예시는 가상 계정입니다. 처음에는 **계정 자료 갱신**으로 보유 목록을 가져오세요. 워프 이력은 게임에 접속한 뒤 따로 갱신합니다. 두 작업이 끝나면 게임을 꺼도 저장된 자료로 파일을 만들 수 있습니다.
 
 <a id="start"></a>
 ## 1. 처음 실행하고 보유 목록 가져오기
 
-릴리스 페이지의 **Assets**에서 `HSR-CHA-Optimizer-0.2.0-portable.exe`를 받아 Windows x64 PC에서 실행합니다. 소스 코드 ZIP이나 별도의 Node.js 설치는 필요 없습니다. 처음 실행할 때 한국어 게임 자료를 받을 때까지 기다리세요.
+릴리스 페이지의 **Assets**에서 `HSR-CHA-Optimizer-0.3.0-portable.exe`를 받아 Windows x64 PC에서 실행합니다. 소스 코드 ZIP이나 별도의 Node.js 설치는 필요 없습니다. 처음 실행할 때 한국어 게임 자료를 받을 때까지 기다리세요.
 
 ![계정 자료가 없을 때 표시되는 첫 실행 안내와 갱신 버튼](images/first.png)
 
@@ -17,6 +17,14 @@
 4. 접속이 끝나면 앱 상단의 가져온 시각과 보유 수량을 확인합니다. 가방의 유물 수량과 비교할 때는 **유물과 차원 장신구를 더하세요.**
 
 장비를 바꾸거나 티켓을 교환한 뒤에는 이 과정을 다시 진행하세요. 이전 수집 파일이 있으면 [파일에서 가져오기](#privacy)도 가능합니다.
+
+### 게임 내 편성 확인하기
+
+**파티 구성** 또는 **전체 계정**을 고르면 현재 파티가 표시됩니다. **일반**을 눌러 목록을 펼치세요. 게임에서 즐겨찾기를 먼저 표시할 수 있으니 파티 번호와 멤버 순서를 기준으로 비교하세요.
+
+![현재 파티와 슬롯별 멤버 예시](images/lineups.png)
+
+편성 화면을 따로 열 필요는 없습니다. 파티를 바꾼 뒤에는 계정 자료를 다시 갱신하세요. 이전 계정 파일에는 편성 정보가 없을 수 있습니다. **별도 프리셋 미수신**은 일반 파티 수집이 실패했다는 뜻이 아닙니다. 필터에서 제외한 멤버의 식별 정보는 생략됩니다. 파일을 공유하기 전에 직접 지은 파티 이름도 확인하세요.
 
 <a id="warp"></a>
 ## 2. 워프 기록 추가하기
@@ -87,7 +95,7 @@
 
 ### 외부 도구가 하는 일
 
-- [Reliquary Archiver v0.20.0](https://github.com/IceDynamix/reliquary-archiver/releases/tag/v0.20.0)가 게임 접속 통신에서 계정 자료를 읽습니다. 실행 중인 Npcap이 있으면 사용하고, 그 외에는 Windows pktmon을 사용합니다. 관리자 권한 요청이 나타날 수 있습니다. 앱이 드라이버를 설치하지는 않습니다.
+- [Reliquary Archiver v0.20.0 기반 확장 수집기](../scripts/lineups/README.md)가 포함되어 있습니다. Windows pktmon으로 게임 접속 통신에서 계정과 편성 자료를 읽습니다. 관리자 권한 요청을 확인하세요.
 - [Star Rail Warp Export v0.3.2](https://github.com/biuuu/star-rail-warp-export/releases/tag/v0.3.2)가 이 PC의 워프 조회 정보를 사용해 게임 서비스에 기록을 요청합니다. 인증 링크를 붙여 넣거나 다른 사람에게 보낼 필요가 없습니다.
 - 앱은 수집기 파일의 SHA-256을 확인합니다. 계정 자료는 로컬에 저장하고 AI에 자동 전송하지 않습니다. 공유 전 **개인 조건**과 파일 내용을 검토하세요. 백업, 원본 JSON, 인증 링크는 공개하지 마세요.
 
@@ -113,9 +121,10 @@ Windows x64와 Node.js 24 환경에서 저장소 루트에서 실행합니다.
 
 ```powershell
 npm install --no-audit --no-fund
+node scripts/lineups/build.mjs
 npm run verify:win
 ```
 
-`verify:win`은 단위 테스트, Portable 빌드, 패키지 GUI 검사를 실행합니다. 결과물은 `dist/HSR-CHA-Optimizer-0.2.0-portable.exe`입니다. 로컬 계정 자료와 게임 자료가 준비된 환경에서는 `npm run verify:local-win`으로 실계정 출력도 대조할 수 있습니다. 개발용 앱은 `npm run desktop`으로 실행하며 작업 폴더의 `.local-data`를 사용합니다.
+`verify:win`은 단위 테스트, Portable 빌드, 패키지 GUI 검사를 실행합니다. 결과물은 `dist/HSR-CHA-Optimizer-0.3.0-portable.exe`입니다. 로컬 계정 자료와 게임 자료가 준비된 환경에서는 `npm run verify:local-win`으로 실계정 출력도 대조할 수 있습니다. 개발용 앱은 `npm run desktop`으로 실행하며 작업 폴더의 `.local-data`를 사용합니다.
 
 간결 JSON v2는 캐릭터별 `calculatedStats`, 상세 JSON은 `supplemental.calculatedStats`에 계산값을 저장합니다. 간결 JSON에서 자동 워프 기록은 `resources.warpHistory`, 수동 기록은 `resources.manualWarpPity`에 있습니다. 이력 열 순서는 `recordColumns`, 아이템 정보는 `items`에서 확인합니다.

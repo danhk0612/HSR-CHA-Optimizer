@@ -37,3 +37,13 @@ export function resolveSelection(catalog, request) {
   return { ...request, keys:[...selected].filter(key=>allowed.has(key)), orderKeys:undefined, includeGacha:funds, includeWarp:funds,
     includeReference:purpose !== 'gacha', includeSupplemental:true, includeMaterials:true };
 }
+
+export function selectedLineups(lineups, keys) {
+  const result = { ...lineups };
+  for (const kind of ['teams','presets']) {
+    result[kind] = lineups[kind]?.map(t=>({ ...t, members:t.members.map(m=>
+      m.status==='owned' && !keys.has(m.key)
+        ? { slot:m.slot, status:'excluded', key:null, characterId:null } : m) })) ?? null;
+  }
+  return result;
+}

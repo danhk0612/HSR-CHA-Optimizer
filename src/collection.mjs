@@ -13,6 +13,35 @@ const hashes = {
   pktmon: 'ce4a5bb00ba0c3d681772d9151ac2332934dd1b497926c3d7994f40c2a94cd9d',
 };
 const digest = async path => createHash('sha256').update(await readFile(path)).digest('hex');
+// Local review builds carry the pinned, CLI-only pktmon variant inside app.asar.
+// A checkout without this build keeps the verified upstream pcap/pktmon path.
+const bundled = new URL('../lineup-runtime/', import.meta.url);
+async function lineupHash() {
+  try {
+    const hash = (await readFile(new URL('sha256.txt',bundled),'utf8')).trim();
+    return hash;
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+    return null;
+  }
+}
+
+export async function prepareLineupTool(root, signal, hash, source = new URL('lineups.exe',bundled)) {
+  if (!/^[a-f0-9]{64}$/.test(hash)) throw Error('편성 수집기 SHA-256 형식 오류');
+  const folder = resolve(root,'.local-data','tools','lineups-4.7');
+  const path = join(folder,hash+'.exe');
+  if (await digest(path).catch(()=>null) === hash) return path;
+  await mkdir(folder,{ recursive:true });
+  const temp = path+'.'+randomUUID();
+  try {
+    await writeFile(temp,await readFile(source),{ flag:'wx' });
+    if (await digest(temp)!==hash) throw Error('편성 수집기 SHA-256 불일치');
+    signal.throwIfAborted();
+    await rename(temp,path);
+    return path;
+  } finally { await rm(temp,{ force:true }); }
+}
+
 async function backend() {
   try {
     if (!process.env.SystemRoot) return 'pktmon';
@@ -47,8 +76,9 @@ export async function prepareTool(root, kind, signal, download = fetch, expected
   } finally { await rm(temp, { force:true }); }
 }
 
-function launch(path, output, kind) {
-  const args = ['--headless','--no-update','--exit-after-capture'];
+function launch(path, output, kind, custom) {
+  const args = ['--no-update','--exit-after-capture'];
+  if (!custom) args.unshift('--headless');
   if (kind === 'pcap') args.push('--detach');
   return spawn(path, [...args, output], { windowsHide:kind === 'pcap', stdio:'ignore' });
 }
@@ -57,10 +87,11 @@ export async function collect(root, progress, cancel, { prepare = prepareTool, r
   const signal = AbortSignal.any([cancel, AbortSignal.timeout(timeout)]);
   if (!/^4\.7\./.test((await loadGameData(root)).manifest.version))
     throw Error('현재 검증한 수집기는 게임 4.7용입니다.');
-  const kind = await backend();
-  progress('Reliquary ' + kind + ' 준비 중 · 게임의 ‘눌러서 시작’ 화면에서 기다려 주세요.');
+  const hash = prepare === prepareTool ? await lineupHash() : null;
+  const kind = hash !== null ? 'pktmon' : await backend();
+  progress((hash ? '편성 포함 · 로컬 수집기 ' : 'Reliquary ') + kind + ' 준비 중 · 게임의 ‘눌러서 시작’ 화면에서 기다려 주세요.');
   let path;
-  try { path = await prepare(root, kind, signal); }
+  try { path = hash !== null ? await prepareLineupTool(root, signal, hash) : await prepare(root, kind, signal); }
   catch (error) {
     if (cancel.aborted) throw Error('갱신을 취소했습니다.');
     throw Error('수집기 준비 실패 · ' + error.message + ' · 네트워크를 확인하고 다시 시도하세요.');
@@ -71,7 +102,7 @@ export async function collect(root, progress, cancel, { prepare = prepareTool, r
   let child, failure, closed = false, complete = false;
   try {
     signal.throwIfAborted();
-    child = run(path, output, kind);
+    child = run(path, output, kind, !!hash);
     child.on('error', () => { failure = '수집기 실행 실패'; });
     child.on('close', code => {
       closed = true;

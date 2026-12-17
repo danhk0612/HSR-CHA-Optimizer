@@ -1,3 +1,4 @@
+import { normalizeLineups } from './lineups.mjs';
 import { calculateStats } from './calculated-stats.mjs';
 import { createHash } from 'node:crypto';
 import { resolveCharacterName } from './ai-report.mjs';
@@ -184,6 +185,7 @@ export function buildFullAccountReport(scanner, tables, manifest, extra = {}) {
 
   return {
     schemaVersion: FULL_ACCOUNT_SCHEMA,
+    lineups: normalizeLineups(scanner.lineups, roster),
     metadata: {
       gameVersion: manifest.version,
       gameSource: manifest.source,

@@ -98,6 +98,13 @@ article{word-break:keep-all;margin:auto;width:min(510px,90vw);padding:20px}
  .result-top,.selection-actions,.sort-fields{gap:5px}button,select{padding-inline:8px}
  #description{font-size:13px}#options{gap:8px;font-size:13px}
 }
+#lineups{max-height:32vh;overflow:auto;background:white;border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+#lineups summary{display:inline-block;margin:5px 0 0;padding:3px 8px}
+#lineups summary::before{content:'▸ '}
+#lineups details[open] summary::before{content:'▾ '}
+#lineups details>strong{display:block;margin:10px 0 4px}
+.team{display:grid;grid-template-columns:1.3fr repeat(4,1fr);gap:6px;padding:6px 0;overflow-wrap:anywhere}
+.team+.team{border-top:1px solid var(--line)}
 </style></head>
 <body>
 <header>
@@ -119,6 +126,7 @@ article{word-break:keep-all;margin:auto;width:min(510px,90vw);padding:20px}
  <label id="range" hidden><input type="checkbox" id="limit">캐릭터 지정</label>
  <select id="spare" aria-label="비교 후보" hidden><option value="free">미장착 후보 포함</option><option value="all">모든 유물·장신구 포함</option><option value="">현재 장비만</option></select>
  </div>
+ <section id="lineups" hidden></section>
  <nav id="tabBar" role="tablist" aria-label="자료 종류" hidden></nav>
  <div id="tabPanels" hidden></div>
  <section id="summary"></section>
@@ -150,7 +158,7 @@ article{word-break:keep-all;margin:auto;width:min(510px,90vw);padding:20px}
 </dialog>
 <dialog id="progress"><h2>계정 자료 갱신</h2><p id="step"></p><button id="cancel">갱신 취소</button></dialog>
 <script type="module">
-import { resolveSelection, matchesQuick, atMaxLevel } from './purpose.mjs';
+import { selectedLineups, resolveSelection, matchesQuick, atMaxLevel } from './purpose.mjs';
 const desktop = window.hsrDesktop ?? null;
 const $ = id => document.getElementById(id);
 const GROUPS = [
@@ -581,6 +589,42 @@ function requestForExport(){
     includeGacha:$('includeGacha').checked,includeWarp:$('includeWarp').checked,
     includeSupplemental:$('includeSupplemental').checked,includeReference:$('includeReference').checked};
 }
+function renderLineups(selected){
+  const box=$('lineups');
+  box.hidden=!['party','all'].includes(purpose());
+  if(box.hidden || !catalog.lineups){box.replaceChildren();return;}
+  const data=selectedLineups(catalog.lineups,selected);
+  const names=new Map(catalog.rows.filter(r=>r.group==='characters').map(r=>[r.key,r.name]));
+  const label={empty:'빈자리',unresolved:'확인 불가',guest:'체험·지원',excluded:'필터 제외'};
+  const line=t=>{
+    const row=make('div','team');
+    row.append(make('b','',(t.index+1)+' · '+(t.name||'이름 없음')));
+    for(const m of t.members){
+      const name=m.status==='owned'?names.get(m.key):label[m.status];
+      const cell=make('span','',(m.slot+1)+' '+(name||'확인 불가')+(m.slot===t.leaderSlot?' (리더)':''));
+      if(m.slot<4)cell.style.gridColumn=String(m.slot+2);
+      row.append(cell);
+    }
+    if(!t.members.length)row.append(make('span','muted','등록 멤버 없음'));
+    else if(t.leaderSlot==null)row.firstChild.append(make('small','muted',' · 리더 확인 불가'));
+    return row;
+  };
+  const current=data.teams?.find(t=>t.index===data.activeIndex);
+  const heading=make('div','line');
+  heading.append(make('strong','','게임 내 편성'),make('span','muted',current?'현재 선택':'현재 선택 확인 불가'));
+  const list=make('details');
+  list.open=!!box.querySelector('details[open]');
+  const count=kind=>data[kind]===null?'미확인':data[kind].length+'개'+(data.coverage[kind]==='partial'?' (일부)':'');
+  list.append(make('summary','','일반 '+count('teams')+(data.presets===null?' · 별도 프리셋 미수신':' · 프리셋 '+count('presets'))));
+  for(const kind of ['teams','presets']){
+    if(!data[kind]?.length)continue;
+    list.append(make('strong','',kind==='teams'?'일반 파티':'저장 프리셋'));
+    for(const t of data[kind])list.append(line(t));
+  }
+  box.replaceChildren(heading);
+  if(current)box.append(line(current));
+  box.append(list);
+}
 function renderExportSummary(){
   if(!catalog)return;
   updateTabs();
@@ -588,6 +632,7 @@ function renderExportSummary(){
   const request=requestForExport();
   const options=resolveSelection(catalog,request);
   const selected=new Set(options.keys),count=selected.size;
+  renderLineups(selected);
   const rows=purpose()?catalog.rows.filter(r=>selected.has(r.key)):catalog.rows.filter(r=>matchesQuick(r,request.quick));
   const unfiltered=purpose()&&!$('summary').hidden
     ?new Set(resolveSelection(catalog,{...request,quick:undefined}).keys):null;
@@ -773,7 +818,7 @@ async function refresh(file=false){
     const result=file?await desktop.importArchive():await desktop.collect();
     if(!result)return;
     await loadAccount();
-    notify('갱신 완료 · '+GROUPS.map(g=>g.label+' '+result.counts[g.id]).join(' · '));
+    notify((catalog?.lineups?.teams==null?'계정 갱신 완료 · 편성 미확인 · ':'계정 갱신 완료 · ')+GROUPS.map(g=>g.label+' '+result.counts[g.id]).join(' · '));
   }catch(e){notify(friendly(e)+(catalog?' · 이전 자료와 선택을 유지합니다.':' · 다시 시도하세요.'));}
   finally{$('progress').close();}
 }

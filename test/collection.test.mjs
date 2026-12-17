@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { prepareTool, collect } from '../src/collection.mjs';
+import { prepareLineupTool, prepareTool, collect } from '../src/collection.mjs';
 import { importAccountArchive } from '../src/account-import.mjs';
 import { syncGameData } from '../src/sync-core.mjs';
 import { getDesktopState, saveWarpPool, saveManualSheet, saveAccountAnalysisPreferences } from '../src/desktop-service.mjs';
@@ -97,4 +97,36 @@ test('rollback between replacements, account switch and missing identity isolate
   const manual=(await getDesktopState(root)).characterStats['1001'].manual;
   assert.equal(manual.sameEquipmentAsLocalScanAtEntry,false);
   assert.equal(manual.equipmentHash,undefined);
+});
+
+test('bundled lineup binary is verified before use and a damaged cache is repaired',async t=>{
+  const root=await setup(t), file=join(root,'local.bin'), signal=new AbortController().signal;
+  const hash=createHash('sha256').update('local').digest('hex');
+  await writeFile(file,'bad');
+  await assert.rejects(prepareLineupTool(root,signal,hash,file),/SHA-256/);
+  await writeFile(file,'local');
+  const cached=await prepareLineupTool(root,signal,hash,file);
+  await writeFile(cached,'corrupt');
+  await prepareLineupTool(root,signal,hash,file);
+  assert.equal(await readFile(cached,'utf8'),'local');
+});
+
+test('lineups belong only to the accepted snapshot, including upgrades and cancellation',async t=>{
+  const root=await setup(t), file=join(root,'input.json');
+  const save=async(d,signal)=>{
+    await writeFile(file,JSON.stringify(d));
+    return importAccountArchive(file,root,{automatic:true,signal});
+  };
+  const data={...snapshot,build:'0.20.0-lineups.1',lineups:{
+    activeIndex:0,coverage:{teams:'complete'},teams:[{index:0,name:'가상',members:[]}]
+  }};
+  const {directory}=await save(data);
+  const current=async()=>JSON.parse(await readFile(join(directory,'scanner.json'),'utf8')).lineups;
+  await assert.rejects(save({...data,metadata:{uid:222}}),/계정/);
+  await assert.rejects(save(snapshot,AbortSignal.abort()));
+  assert.deepEqual(await current(),data.lineups);
+  await save({...snapshot,lineups:{teams:false}});
+  assert.deepEqual(await current(),{teams:false});
+  await save(snapshot);
+  assert.equal(await current(),undefined);
 });

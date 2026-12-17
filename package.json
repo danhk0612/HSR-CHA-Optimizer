@@ -1,6 +1,6 @@
 {
   "name": "hsr-cha-optimizer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -39,6 +39,9 @@
     "files": [
       "src/**/*",
       "public/**/*",
+      "lineup-runtime/lineups.exe",
+      "lineup-runtime/sha256.txt",
+      "lineup-runtime/LICENSE",
       "package.json",
       "!.local-data/**/*",
       "!test/**/*"

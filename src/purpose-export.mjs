@@ -1,4 +1,4 @@
-import { resolveSelection } from '../public/purpose.mjs';
+import { resolveSelection, selectedLineups } from '../public/purpose.mjs';
 import { buildInventoryCatalog, selectInventoryForExport, formatSelectedInventory } from './inventory-explorer.mjs';
 import { compareCharacterSheet } from './stat-comparison.mjs';
 import { MANUAL_STAT_FIELDS } from './character-stats.mjs';
@@ -39,12 +39,15 @@ export function exportPurpose(report, tables, request) {
   const options = resolveSelection(catalog, request);
   const selected = selectInventoryForExport(report, options);
   const purpose = request.purpose ?? 'direct';
+  const included = new Set(options.keys);
+  const lineups = purpose === 'party' || purpose === 'all'
+    ? selectedLineups(report.lineups, included) : undefined;
   if (selected.reference && (purpose !== 'direct' || options.format === 'compact'))
     selected.reference.characters = characterEffects(selected.characters, tables);
-  if (options.format !== 'compact') return formatSelectedInventory(selected, options.format);
+  if (options.format !== 'compact') return formatSelectedInventory(
+    lineups ? {lineups,...selected} : selected, options.format);
 
-  const explicit = new Set(request.keys);
-  const included = new Set(options.keys);
+  const explicit = new Set(lineups ? (request.keys ?? []).filter(k=>included.has(k)) : request.keys);
   const ownerKeys = new Map(report.characters.map(c => [c.id,c.key]));
   const owner = item => {
     const { characterId, status } = item.equippedBy;
@@ -103,6 +106,7 @@ export function exportPurpose(report, tables, request) {
   }
   const result = {
     format:'hsr-account-compact', schemaVersion:2, metadata:report.metadata,
+    lineups,
     selection:{ ...selected.selection, mode:purpose, scope:purpose === 'all' && included.size===catalog.rows.length ? 'all-scanned' : 'partial',
       explicitKeys:[...explicit], automaticKeys:options.keys.filter(k => !explicit.has(k)),
       includeGacha:!!options.includeGacha, includeWarp:!!options.includeWarp,

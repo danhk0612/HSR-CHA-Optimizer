@@ -19,8 +19,14 @@ jobs:
           node-version: '24'
       - name: Install Electron build dependencies
         run: npm install --no-audit --no-fund
+      - name: Build and test pinned lineup collector
+        run: node scripts/lineups/build.mjs
       - name: Unit tests, portable build and real Electron GUI smoke test
         run: npm run verify:win
+      - name: Check packaged collector and privacy
+        shell: pwsh
+        run: |
+          node -e "const a=require('@electron/asar'),p='dist/win-unpacked/resources/app.asar',read=n=>a.extractFile(p,'lineup-runtime/'+n);if(a.listPackage(p).some(x=>x.includes('.local-data'))||!read('LICENSE').length||require('crypto').createHash('sha256').update(read('lineups.exe')).digest('hex')!==read('sha256.txt').toString().trim())process.exit(1)"
       - name: Attach standalone executable
         uses: actions/upload-artifact@v4
         with:
@@ -30,10 +36,10 @@ jobs:
           retention-days: 14
 
   publish-release:
-    name: Publish verified v0.2.0 release
+    name: Publish verified v0.3.0 release
     needs: windows-portable
     if: >-
-      ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: publish verified Windows v0.2.0 release' }}
+      ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: publish verified Windows v0.3.0 release' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -47,23 +53,23 @@ jobs:
       - name: Verify release inputs
         shell: bash
         run: |
-          test -s release/HSR-CHA-Optimizer-0.2.0-portable.exe
-          test -s docs/RELEASE_NOTES_0.2.0.md
+          test -s release/HSR-CHA-Optimizer-0.3.0-portable.exe
+          test -s docs/RELEASE_NOTES_0.3.0.md
           cd release
-          sha256sum HSR-CHA-Optimizer-0.2.0-portable.exe | tee SHA256SUMS.txt
+          sha256sum HSR-CHA-Optimizer-0.3.0-portable.exe | tee SHA256SUMS.txt
       - name: Publish verified release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          if gh release view v0.2.0 >/dev/null 2>&1; then
-            echo "::error::Release v0.2.0 already exists; refusing to overwrite"
+          if gh release view v0.3.0 >/dev/null 2>&1; then
+            echo "::error::Release v0.3.0 already exists; refusing to overwrite"
             exit 1
           fi
-          gh release create v0.2.0 \
-            release/HSR-CHA-Optimizer-0.2.0-portable.exe \
+          gh release create v0.3.0 \
+            release/HSR-CHA-Optimizer-0.3.0-portable.exe \
             release/SHA256SUMS.txt \
             --target "${GITHUB_SHA}" \
-            --title "HSR-CHA-Optimizer v0.2.0" \
-            --notes-file docs/RELEASE_NOTES_0.2.0.md \
+            --title "HSR-CHA-Optimizer v0.3.0" \
+            --notes-file docs/RELEASE_NOTES_0.3.0.md \
             --latest

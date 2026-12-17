@@ -79,7 +79,7 @@ export function buildInventoryCatalog(report) {
       count: finite(material.raw.count), rarity: null,
     });
   }
-  return { schemaVersion: 1, metadata: report.metadata,
+  return { schemaVersion: 1, metadata: report.metadata, lineups:report.lineups,
     coverage: report.coverage, audit: report.audit, funds: report.resources.gacha,
     groups: INVENTORY_GROUPS,
     counts: Object.fromEntries(Object.keys(INVENTORY_GROUPS).map(
@@ -278,6 +278,7 @@ export function selectedInventoryToMarkdown(report) {
     '주의: 선택하지 않은 항목은 보유하지 않는다는 의미가 아닙니다.',
     '',
   ];
+  if (report.lineups) lines.push('## 게임 내 편성', '', '```json', JSON.stringify(report.lineups, null, 2), '```', '');
   const rows = humanRows(report);
   for (const [group, label] of Object.entries(INVENTORY_GROUPS)) {
     const groupRows = rows.filter(r => r.group === group);
@@ -336,7 +337,7 @@ export function selectedInventoryToHtml(report) {
     '</style></head><body><h1>붕괴: 스타레일 — 선택한 계정 자료</h1>' +
     '<p>게임 버전 ' + escapeHtml(report.metadata.gameVersion) +
     ' · 미선택 항목은 미보유를 의미하지 않습니다.</p>' +
-    sections + more + '</body></html>';
+    readableBlock('게임 내 편성', report.lineups) + sections + more + '</body></html>';
 }
 
 export function formatSelectedInventory(report, format = 'json') {

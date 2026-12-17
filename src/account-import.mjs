@@ -18,7 +18,7 @@ export function checkSnapshot(data, game, previous, automatic) {
   const uid = data.metadata?.uid;
   if (uid != null && uid !== '' && !id(uid)) throw Error('계정 식별 정보가 올바르지 않습니다.');
   if (automatic) {
-    if (data.source !== 'reliquary_archiver' || data.build !== '0.20.0' ||
+    if (data.source !== 'reliquary_archiver' || !['0.20.0','0.20.0-lineups.1'].includes(data.build) ||
         data.filters || data.metadata?.filters || data.partial || data.metadata?.partial)
       throw Error('지원하는 전체 수집 결과가 아닙니다.');
     if (!id(uid) || (previous && String(previous.metadata?.uid) !== String(uid)))
