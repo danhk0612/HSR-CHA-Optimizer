@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "collectors": [
+    {
+      "version": "0.20.0-lineups.1",
+      "supportedGameVersions": [
+        "4.7"
+      ],
+      "accountSchemaVersion": 4,
+      "lineups": true,
+      "build": "0.20.0-lineups.1",
+      "sha256": "7bedfb7b7dc5e88ce7ad6e2becf84f050427641b8c3d6ebf6638efc38bee8499"
+    }
+  ]
+}
