@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, safeStorage } = require('electron');
 const { join } = require('node:path');
 const { writeFile, readFile } = require('node:fs/promises');
 const { mkdtempSync, rmSync } = require('node:fs');
@@ -64,6 +64,8 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
     let syncing = false;
     let capture;
     const service = await import('./desktop-service.mjs');
+    const { lastLog } = await import('./collection-diagnostics.mjs');
+    ipcMain.handle('hsr:collection-log', () => lastLog(userRoot));
     const { collect } = await import('./collection.mjs');
     const { collectWarps } = await import('./warp-collection.mjs');
     const cancel = () => capture?.abort();
@@ -78,7 +80,24 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
         }, capture.signal);
       } finally { capture = null; }
     }
-    ipcMain.handle('hsr:collect', () => refresh(collect));
+    const {updateService}=await import('./update-service.mjs');
+    const updates=updateService(userRoot,safeStorage,smokeMode);
+    async function exclusive(work){
+      if(capture || syncing) throw Error('이미 갱신 중입니다.');
+      syncing=true;
+      try { return await work(); } finally { syncing=false; }
+    }
+    ipcMain.handle('hsr:versions',(_,check)=>exclusive(()=>updates.status(check===true)));
+    ipcMain.handle('hsr:update-action',(_,action,value)=>exclusive(async()=>{
+      if(action==='folder'){
+        const result=await dialog.showOpenDialog(win,{title:'StarRail.exe가 있는 게임 폴더 선택',properties:['openDirectory']});
+        if(result.canceled) return null;
+        value=result.filePaths[0];
+      }
+      return updates.change(action,value);
+    }));
+    ipcMain.handle('hsr:collect', (_,force) => refresh(async(root,progress,signal)=>
+      collect(root,progress,signal,await updates.options(force))));
     ipcMain.handle('hsr:collect-warps', () => refresh(collectWarps));
     for (const name of ['saveWarpPool','clearWarpPool','saveManualSheet','clearManualSheet'])
       ipcMain.handle('hsr:' + name, (_, id, values) => service[name](userRoot, id, values));
@@ -107,8 +126,7 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
     });
     ipcMain.handle('hsr:analysis-preferences-save', (_, text) =>
       saveAccountAnalysisPreferences(userRoot, text));
-    ipcMain.handle('hsr:import', async () => {
-      if (capture || syncing) throw Error('갱신 중입니다.');
+    ipcMain.handle('hsr:import', () => exclusive(async () => {
       const choice = await dialog.showOpenDialog(win, {
         title: 'Reliquary Archiver / HSR-Scanner JSON 선택',
         properties: ['openFile'],
@@ -116,7 +134,7 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
       });
       if (choice.canceled || !choice.filePaths.length) return null;
       return importAccountArchive(choice.filePaths[0], userRoot);
-    });
+    }));
     ipcMain.handle('hsr:sync', async (event) => {
       if (syncing || capture) throw new Error('동기화가 이미 진행 중입니다.');
       syncing = true;
@@ -148,9 +166,17 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
     if (smokeTest) {
       try {
         // Step 1: the actual packaged renderer must open without any personal account.
+        const {compatibility} = await import('./game-compatibility.mjs');
+        const example = await updates.status();
+        ipcMain.removeHandler('hsr:versions');
+        ipcMain.handle('hsr:versions',()=>({...example,installed:'4.8.0',db:'4.7.0',source:'모의 게임',
+          ...compatibility('4.8.0','4.7.0',example.current)}));
         const initial = await win.webContents.executeJavaScript(`(async () => {
           const api = window.hsrDesktop;
           const state = await api.getState();
+          document.getElementById('versions').click();
+          for(let i=0;i<100 && !document.getElementById('installedVersion').textContent;i++)
+            await new Promise(resolve=>setTimeout(resolve,30));
           return {
             preload: !!api,
             emptyAccount: state.ready === false,
@@ -164,6 +190,57 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
         if (!Object.values(initial).every(Boolean)) {
           throw new Error('빈 계정 Electron 화면 검증 실패: ' + JSON.stringify(initial));
         }
+
+        if(suppliedSmokeDir){
+          const image=await win.webContents.capturePage();
+          await writeFile(join(smokeRoot,'versions.png'),image.toPNG());
+        }
+        // Exercise the progress and error dialogs without starting a collector.
+        ipcMain.removeHandler('hsr:collect');
+        ipcMain.handle('hsr:collect', (_,force) => refresh(async (_, progress, signal) => {
+          if(force!==true)throw Error('버전 경고 확인 누락');
+          const { diagnostics } = await import('./collection-diagnostics.mjs');
+          await require('node:fs/promises').mkdir(join(userRoot,'.local-data'),{recursive:true});
+          const log = diagnostics(userRoot,'pktmon');
+          log.poll();
+          log.record('모의 실행기 종료 · 종료 코드 7');
+          await log.finish();
+          progress('실행기 종료 · 결과 파일 대기 중\\n'+log.summary());
+          await new Promise(resolve => signal.addEventListener('abort', resolve, { once:true }));
+          throw Error('테스트 종료 코드 7');
+        }));
+        await win.webContents.executeJavaScript(`(async () => {
+          const byId = id => document.getElementById(id);
+          async function waitFor(check) {
+            for (let i = 0; i < 200; i++) {
+              if (check()) return;
+              await new Promise(resolve => setTimeout(resolve, 30));
+            }
+            throw Error('계정 갱신 화면 검증 실패');
+          }
+
+          await waitFor(() => byId('versionDialog').open && byId('installedVersion').textContent.includes('4.8.0'));
+          if(!byId('versionMessage').textContent.includes('지원 범위'))throw Error('호환성 경고 누락');
+          byId('closeVersions').click();
+          byId('showLog').click();
+          await waitFor(() => byId('logDialog').open && byId('logBody').textContent.includes('기록된 갱신'));
+          byId('logDialog').querySelector('button').click();
+          byId('refresh').click();
+          await waitFor(()=>byId('forceDialog').open);
+          byId('forceDialog').querySelector('[value=cancel]').click();
+          await waitFor(()=>!byId('forceDialog').open&&!byId('refresh').disabled);
+          byId('refresh').click();
+          await waitFor(()=>byId('forceDialog').open);
+          byId('forceOnce').click();
+          await waitFor(() => byId('progress').open && byId('step').textContent.includes('실행기 종료'));
+          await window.hsrDesktop.cancel();
+          await waitFor(() => byId('collectionError').open && byId('errorDetail').textContent.includes('종료 코드 7'));
+          byId('errorLog').click();
+          await waitFor(() => byId('logDialog').open && byId('logBody').textContent.includes('Windows 패킷 모니터'));
+          byId('logDialog').querySelector('button').click();
+          byId('collectionError').querySelector('form button').click();
+          if (byId('collectionError').open || byId('progress').open) throw Error('오류 창 닫기 실패');
+        })()`);
 
         // Step 2: a disposable IPC fixture exercises the real rendered controls
         // without downloading data or reading/writing the user's actual account.
@@ -192,7 +269,7 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
             equipped: 'unequipped' },
           ...Array.from({ length: 55 }, (_, index) => ({
             key: 'material:' + index, group: 'materials', id: String(10000 + index),
-            name: '시험 재료 ' + (index + 1), count: index + 1,
+            resolved:index!==0, name: '시험 재료 ' + (index + 1), count: index + 1,
           })),
         ];
         const mockCatalog = {
@@ -257,6 +334,9 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
           ensure(!document.getElementById('warpStart').open, '워프 기록 취소 실패');
           change(document.getElementById('purpose'),'direct');
           ensure(document.querySelectorAll('#tabBar [role=tab]').length===5,'탭 누락');
+          change(field('materials','registration'),'missing');
+          ensure(panel('materials').querySelectorAll('tbody tr').length===1,'미등록 필터 오류');
+          change(field('materials','registration'),'all');
           const maxCharacters = panel('characters').querySelector('[data-quick=max]');
           maxCharacters.click();
           ensure(panel('characters').querySelectorAll('tbody input').length===1,'최대 레벨 검색 실패');

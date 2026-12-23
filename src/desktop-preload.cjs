@@ -2,7 +2,10 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('hsrDesktop', {
   collectWarps: () => ipcRenderer.invoke('hsr:collect-warps'),
-  collect: () => ipcRenderer.invoke('hsr:collect'),
+  collectionLog: () => ipcRenderer.invoke('hsr:collection-log'),
+  collect: force => ipcRenderer.invoke('hsr:collect',force===true),
+  versions: check => ipcRenderer.invoke('hsr:versions',check===true),
+  updateAction: (action,value) => ipcRenderer.invoke('hsr:update-action',action,value),
   cancel: () => ipcRenderer.invoke('hsr:cancel'),
   onProgress: callback => ipcRenderer.on('hsr:progress', (_, text) => callback(text)),
   saveWarpPool: (name, values) => ipcRenderer.invoke('hsr:saveWarpPool', name, values),

@@ -2,9 +2,11 @@
 
 붕괴: 스타레일에서 보유한 캐릭터, 광추, 유물, 게임 내 파티 편성, 재화와 워프 기록을 **외부 AI에 첨부할 파일 하나**로 정리하는 Windows 도구입니다. 원하는 자료만 골라 저장하고, 평소 사용하는 AI에 파일과 질문을 직접 전달하세요. 앱은 AI를 호출하거나 장비를 평가하거나 파티를 추천하지 않습니다.
 
-**[Windows x64 실행 파일 다운로드](https://github.com/danhk0612/HSR-CHA-Optimizer/releases/download/v0.3.0/HSR-CHA-Optimizer-0.3.0-portable.exe)** · [그림으로 보는 사용법](docs/WINDOWS_EXE.md) · [0.3.0 변경 사항](docs/RELEASE_NOTES_0.3.0.md)
+**[Windows x64 실행 파일 다운로드](https://github.com/danhk0612/HSR-CHA-Optimizer/releases/download/v0.4.0/HSR-CHA-Optimizer-0.4.0-portable.exe)** · [그림으로 보는 사용법](docs/WINDOWS_EXE.md) · [0.4.0 변경 사항](docs/RELEASE_NOTES_0.4.0.md)
 
 ![가상 계정에서 5성 캐릭터 9명만 포함하도록 설정한 내보내기 화면](docs/images/export.png)
+
+> **게임 호환성** · 내장 수집기는 게임 4.7.x용입니다. 게임 4.8 자동 수집은 지원하지 않습니다. 앱의 **버전과 복원 → 온라인 확인**에서 호환 수집기 등록 여부를 확인하세요.
 
 ## 처음 파일을 만들 때
 

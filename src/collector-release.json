@@ -1,0 +1,7 @@
+{
+  "version": "0.20.0-lineups.1",
+  "supportedGameVersions": ["4.7"],
+  "accountSchemaVersion": 4,
+  "lineups": true,
+  "build": "0.20.0-lineups.1"
+}

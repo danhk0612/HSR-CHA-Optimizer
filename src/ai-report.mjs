@@ -7,9 +7,20 @@ import { compareCharacterSheet } from './stat-comparison.mjs';
 // Do not simulate in-game final stats or score relics.
 const SKILL_TYPES = { basic: 'Normal', skill: 'BPSkill', ult: 'Ultra', talent: 'Talent' };
 
+export function itemLabel(type, id, definition) {
+  const name = definition?.name;
+  return typeof name === 'string' && name.trim() ? { name, resolved:true }
+    : { name:'미등록 ' + type + ' #' + id, resolved:false };
+}
+
+export function relicLabel(item, tables) {
+  const type = ['Planar Sphere','Link Rope'].includes(item.slot) ? '장신구' : '유물';
+  return itemLabel(type, item.set_id, tables.relic_sets?.[String(item.set_id)]);
+}
+
 export function resolveCharacterName(owned, tables) {
   const ref = tables.characters?.[String(owned.id)];
-  const original = ref?.name ?? owned.name ?? '';
+  const original = itemLabel('캐릭터', owned.id, ref).name;
   if (!original.includes('{NICKNAME}')) return original;
   const path = tables.paths?.[ref?.path]?.name;
   const element = tables.elements?.[ref?.element]?.name;
@@ -19,10 +30,11 @@ export function resolveCharacterName(owned, tables) {
 }
 
 function compactRelic(item, tables, relicIndex) {
+  const label = relicLabel(item, tables);
   return {
     inventoryId: item._uid ?? null,
     setId: String(item.set_id),
-    setName: tables.relic_sets?.[String(item.set_id)]?.name ?? item.name ?? null,
+    setName: label.name, resolved: label.resolved,
     slot: item.slot,
     rarity: item.rarity,
     level: item.level,
@@ -38,7 +50,7 @@ function compactCone(item, tables) {
   const tier = item.superimposition;
   return {
     inventoryId: item._uid ?? null,
-    id: String(item.id), name: def?.name ?? item.name ?? null,
+    id: String(item.id), ...itemLabel('광추', item.id, def),
     level: item.level, ascension: item.ascension,
     superimposition: tier, equippedBy: item.location || null,
     effect: rank ? {
@@ -72,7 +84,7 @@ function compactCharacter(owned, tables, lightCones, relics, relicIndex) {
   const ref = tables.characters?.[String(owned.id)];
   const base = {
     id: String(owned.id),
-    name: resolveCharacterName(owned, tables),
+    name: resolveCharacterName(owned, tables), resolved:itemLabel('캐릭터', owned.id, ref).resolved,
     level: owned.level,
     ascension: owned.ascension,
     eidolon: owned.eidolon,
@@ -180,7 +192,7 @@ export function buildAiReport(scanner, tables, manifest, options = {}) {
     ...(hasManualPity ? { manualWarpPity: manuallyRecordedPools } : {}),
     materials: (scanner.materials ?? []).map(item => ({
       id: String(item.id),
-      name: tables.items?.[String(item.id)]?.name ?? item.name,
+      ...itemLabel('재료', item.id, tables.items?.[String(item.id)]),
       count: item.count,
       ...(tables.items?.[String(item.id)] ? {} : { koreanNameUnavailable: true }),
     })),

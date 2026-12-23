@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HSR-CHA-Optimizer · 계정 자료</title>
+<title>HSR-CHA-Optimizer 0.4.0 · 계정 자료</title>
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -86,7 +86,8 @@ dialog textarea{display:block;width:100%;height:90px;resize:vertical}
 #warpStart small{display:block}
 #summary td:last-child{white-space:normal;word-break:keep-all}
 #message{color:#81490c}
-#intro,#step{white-space:pre-line;line-height:1.8;word-break:keep-all}
+#logBody{font:13px/1.7 monospace;white-space:pre-wrap;max-height:50vh;overflow:auto}
+#errorDetail,#intro,#step{white-space:pre-line;line-height:1.8;word-break:keep-all}
 article{word-break:keep-all;margin:auto;width:min(510px,90vw);padding:20px}
 #notice{color:#754500;overflow-wrap:anywhere}
 #notice:empty{display:none}
@@ -105,6 +106,18 @@ article{word-break:keep-all;margin:auto;width:min(510px,90vw);padding:20px}
 #lineups details>strong{display:block;margin:10px 0 4px}
 .team{display:grid;grid-template-columns:1.3fr repeat(4,1fr);gap:6px;padding:6px 0;overflow-wrap:anywhere}
 .team+.team{border-top:1px solid var(--line)}
+#versionDialog,#forceDialog{max-height:90vh;overflow:auto}
+#versionDialog .line,#forceDialog .line{flex-wrap:wrap}
+#versionDialog p,#forceDialog p,#versionMessage{white-space:pre-line;line-height:1.75;margin:12px 0;overflow-wrap:anywhere}
+#versionDialog details{margin:12px 0}
+#versionDialog summary{background:#f5f7fa}
+#versionDialog[aria-busy] button{pointer-events:none;opacity:.5}
+#versionMessage,#forceReasons{padding:10px 13px;border-radius:6px;background:#eaf5ee;color:#1c6244}
+#versionMessage.warn,#forceReasons{background:#fff4db;color:#774700}
+.versionGrid{display:grid;grid-template-columns:125px 1fr;gap:9px;padding:3px 0 16px}
+.versionGrid span{color:#526273}
+.versionGrid strong{overflow-wrap:anywhere}
+#accountStatus{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style></head>
 <body>
 <header>
@@ -112,8 +125,9 @@ article{word-break:keep-all;margin:auto;width:min(510px,90vw);padding:20px}
  <button id="account" hidden>계정 정보</button>
  <button id="warpRefresh" hidden>워프 기록 갱신</button>
  <button id="refresh" title="게임의 ‘눌러서 시작’ 화면에서 갱신을 누른 뒤 수집기 안내에 따라 게임에 진입하세요." hidden>계정 자료 갱신</button>
+ <button id="versions" hidden>버전과 복원</button>
  <details id="more" hidden><summary>더보기</summary><div class="menu">
- <button id="importArchive">파일에서 가져오기…</button><button id="syncGame">게임 자료 갱신</button></div></details>
+ <button id="showLog">최근 수집 로그</button><button id="importArchive">파일에서 가져오기…</button><button id="syncGame">게임 자료 갱신</button></div></details>
 </header>
 <div id="notice" role="status"></div>
 <article id="start"><h2 id="welcome">게임 자료 확인 중…</h2><p id="intro"></p><button class="primary" id="begin" hidden>계정 자료 갱신</button></article>
@@ -156,6 +170,34 @@ article{word-break:keep-all;margin:auto;width:min(510px,90vw);padding:20px}
  <small>같은 계정의 기록만 추가합니다. 수동 기록은 그대로 유지됩니다.</small>
  <div class="line"><span class="grow"></span><button id="warpDismiss">취소</button><button id="warpGo" class="primary">기록을 열었습니다</button></div>
 </dialog>
+<dialog id="versionDialog" aria-labelledby="versionTitle">
+ <div class="line"><h2 id="versionTitle" class="grow">버전과 복원</h2><small>Optimizer 0.4.0</small></div>
+ <div id="versionMessage" role="status"></div>
+ <div class="versionGrid">
+  <span>설치된 게임</span><strong id="installedVersion"></strong>
+  <span>게임 자료 DB</span><strong id="dbVersion"></strong>
+  <span>계정 수집기</span><strong id="toolVersion"></strong>
+  <span>최근 계정 자료</span><strong id="snapshotVersion"></strong>
+ </div>
+ <div class="line"><button id="onlineCheck">온라인 확인</button><button id="chooseFolder">게임 폴더 지정</button><button id="autoFolder">자동 감지</button></div>
+ <p id="toolStatus"></p>
+ <div class="line"><button id="installTool" class="primary" hidden>수집기 설치</button><button id="restoreTool" hidden>이전 수집기 복원</button><button id="resetTool" hidden>기본 수집기 복원</button></div>
+ <details open><summary>게임 자료 변경 및 미등록 항목</summary><p id="dbSummary"></p></details>
+ <details><summary>백업 및 부분 수집 검토</summary><p id="backupSummary"></p>
+ <div class="line"><button id="restoreDB">이전 DB 복원</button><button id="restoreAccount">계정 백업 복원</button></div></details>
+ <div class="line"><button id="updateDB" class="primary">게임 자료 갱신</button><span class="grow"></span><button id="closeVersions">닫기</button></div>
+</dialog>
+<dialog id="forceDialog" aria-labelledby="forceTitle">
+ <h2 id="forceTitle">계정 갱신 전 확인</h2>
+ <p id="forceVersions"></p><p id="forceReasons"></p>
+ <p>미등록 항목은 ID로 표시합니다. 자료가 불완전하면 기존 계정을 유지합니다. 수집기 자체에서 지원하지 않는 버전은 실패할 수 있습니다.</p>
+ <form method="dialog" class="line"><button value="cancel" autofocus>취소</button><button value="inspect">버전 확인</button><span class="grow"></span><button value="force" id="forceOnce" class="primary">이번만 강제 갱신</button></form>
+</dialog>
+<dialog id="logDialog" aria-labelledby="logTitle"><h2 id="logTitle">최근 수집 로그</h2>
+ <small>마지막 갱신 기록 · UTC 기준 · Windows 패킷 모니터 상태는 시스템 전체 기준입니다.</small>
+ <pre id="logBody"></pre><form method="dialog"><button autofocus>닫기</button></form></dialog>
+<dialog id="collectionError" aria-labelledby="errorTitle"><h2 id="errorTitle">계정 자료 갱신 실패</h2>
+ <p id="errorDetail"></p><button id="errorLog">수집 로그 보기</button><form method="dialog"><button autofocus>확인</button></form></dialog>
 <dialog id="progress"><h2>계정 자료 갱신</h2><p id="step"></p><button id="cancel">갱신 취소</button></dialog>
 <script type="module">
 import { selectedLineups, resolveSelection, matchesQuick, atMaxLevel } from './purpose.mjs';
@@ -287,6 +329,7 @@ function createView(group,rows){
   const fields=make('div','filter-fields');
   const search=make('input');search.type='search';search.placeholder=group.hint;search.dataset.field='query';
   search.setAttribute('aria-label',group.hint);
+  labeledInput(fields,'DB 등록 상태',singleSelect('registration',[['all','전체'],['missing','미등록만']]));
   filtersFor(group,rows,fields);popup.append(fields);
   const reset=make('button','secondary filter-reset','이 탭 필터 초기화');
   reset.type='button';popup.append(reset);
@@ -380,6 +423,7 @@ function readFilter(view,sortingOnly=false){
   const val=name=>field(root,name)?.value??'';
   return {
     group:view.group.id,
+    missing:!sortingOnly&&val('registration')==='missing',
     query:sortingOnly?'':val('query').trim().toLocaleLowerCase('ko'),
     rarities:sortingOnly?[]:selected('rarities').map(Number),
     elements:sortingOnly?[]:selected('elements'),
@@ -409,6 +453,7 @@ function filterRows(rows,f){
   const atLeast=(x,n)=>n==null||(x!=null&&x>=n);
   const atMost=(x,n)=>n==null||(x!=null&&x<=n);
   const result=rows.filter(x=>{
+    if(f.missing&&x.resolved!==false)return false;
     if(f.query&&![x.name,x.id,x.setName,x.equippedName].some(v=>
       String(v??'').toLocaleLowerCase('ko').includes(f.query)))return false;
     if(!some(f.rarities,x.rarity)||!some(f.elements,x.element)||
@@ -494,6 +539,10 @@ function renderView(view){
     const colName=make('td','title-cell');
     colName.append(make('div','item-name',item.name??item.id),
       make('small','item-meta',item.id));
+    if(item.resolved===false){
+      colName.dataset.unresolved='true';
+      colName.querySelector('small').textContent='미등록 · '+item.id;
+    }
     colName.title=item.name??item.id;
     const colLevel=make('td','');
     colLevel.textContent=[
@@ -768,7 +817,7 @@ async function loadAccount(auto=false){
     $('accountStatus').textContent=game?'게임 '+accountState.version:'게임 자료 필요';
     $('welcome').textContent=game?'계정 자료를 가져오세요':'게임 자료 준비';
     $('intro').textContent=!desktop?'Windows 앱에서 자료를 준비하세요.':game?
-      '1. 게임을 실행하고 ‘눌러서 시작’ 화면에서 멈추세요.\n2. 아래 ‘계정 자료 갱신’을 누르고 수집기 실행을 기다리세요.\n3. 터미널에 메시지가 나오면 창을 열어 둔 채 게임에 진입하세요.\n터미널이 뜨지 않는 경우 앱의 안내에 따라 진입하세요.':
+      '1. 게임을 실행하고 ‘눌러서 시작’ 화면에서 멈추세요.\n2. 아래 ‘계정 자료 갱신’을 누르고 수집기 실행을 기다리세요.\n3. 앱에서 수집기 상태를 확인하고 게임에 진입하세요. 터미널이 열리면 닫지 마세요.':
       '캐릭터와 장비 이름을 표시하기 위해 공개 게임 자료를 내려받습니다.';
     $('begin').textContent=game?'계정 자료 갱신':'게임 자료 다시 받기';
     $('begin').hidden=!desktop;
@@ -789,20 +838,101 @@ async function loadAccount(auto=false){
   $('refresh').hidden=!desktop;
   $('warpRefresh').hidden=!desktop||!accountState.identified;
   $('accountStatus').textContent='가져온 시각 '+date(accountState.importedAt)+' · 캐릭터 '+catalog.counts.characters+'명 · 게임 '+catalog.metadata.gameVersion;
+  const unknown=catalog.rows.filter(x=>x.resolved===false).length;
+  if(unknown)$('accountStatus').textContent+=' · 미등록 '+unknown+'개';
   if(!desktop)$('notice').textContent='자동 수집과 워프·능력치 수정은 Windows 앱에서 지원합니다.';
   showPurpose();
 }
 const date=t=>t?new Date(t).toLocaleString('ko-KR'):'미확인';
 const friendly=error=>error.message.replace(/^Error invoking remote method '[^']+': (?:\w+Error|Error): /,'');
 const notify=text=>$('notice').textContent=text;
+let versionInfo;
+const versionLabel=v=>'설치 게임 '+(v.installed||'미확인')+' · DB '+(v.db||'없음')+' · 수집기 지원 '+v.current.supportedGameVersions.map(x=>x+'.x').join(', ');
+function showVersions(v,message=''){
+  versionInfo=v;
+  $('installedVersion').textContent=(v.installed||'미확인')+' · '+v.source;
+  $('dbVersion').textContent=(v.db||'없음')+' · 온라인 '+(v.online||'미확인');
+  $('toolVersion').textContent=v.current.version+' · 지원 '+v.current.supportedGameVersions.map(x=>x+'.x').join(', ');
+  const {backup,partial,gameVersion}=v.recovery;
+  $('snapshotVersion').textContent=accountState.accountReady?date(accountState.importedAt)+' · 저장 당시 DB '+(gameVersion||'미확인'):'보관된 계정 없음';
+  $('versionMessage').textContent=[message,...v.warnings].filter(Boolean).join('\n')||'설치 게임과 DB가 일치하고 수집기 지원 범위에 포함됩니다.';
+  $('versionMessage').classList.toggle('warn',!!v.warnings.length);
+  $('toolStatus').textContent=v.note+(v.offer?' · '+v.offer.version+' (편성 포함)':'');
+  $('installTool').hidden=!v.offer;
+  $('restoreTool').hidden=!v.previous;
+  $('restoreTool').textContent='이전 수집기 복원 '+(v.previous?.version||'');
+  $('resetTool').hidden=!v.broken&&!v.previous;
+  const names={'characters.json':'캐릭터','light_cones.json':'광추','relics.json':'유물','items.json':'재료'};
+  const changes=(accountState.gameChanges?.tables||[]).filter(r=>names[r.filename]).map(r=>names[r.filename]+' +'+r.added+' / 수정 '+r.modified);
+  const unresolved=GROUPS.map(g=>g.label+' '+(catalog?.unresolvedCounts?.[g.id]||0));
+  $('dbSummary').textContent=(changes.join(' · ')||'변경 기록 없음')+'\n미등록 수량 · '+unresolved.join(' · ');
+  const amounts=x=>['캐릭터','광추','유물','재료'].map((name,i)=>name+' '+(x.counts[['characters','light_cones','relics','materials'][i]]??'누락')).join(' · ');
+  $('backupSummary').textContent='이전 DB '+(v.previousDB||'없음')+'\n계정 백업 '+(backup?date(backup.importedAt)+' · '+amounts(backup):'없음')+
+    '\n최근 격리 자료 '+(partial?date(partial.savedAt)+'\n'+partial.reason+'\n'+amounts(partial):'없음');
+  $('restoreDB').disabled=!v.previousDB;
+  $('restoreAccount').disabled=!backup||!v.db;
+}
+let busyVersion=false;
+async function versions(check=false,message='',action=null){
+  if(busyVersion)return;
+  busyVersion=true;
+  $('more').open=false;
+  const panel=$('versionDialog');
+  if(!panel.open)panel.showModal();
+  panel.setAttribute('aria-busy','true');
+  $('versionMessage').textContent=action?'변경 사항 적용 중…':check?'온라인 지원 정보 확인 중…':'설치 정보 확인 중…';
+  try{
+    const v=action?await desktop.updateAction(action,versionInfo.offer?.sha256):await desktop.versions(check);
+    if(action && v)await loadAccount();
+    showVersions(v||versionInfo,v?message:'');
+  }catch(e){$('versionMessage').textContent=friendly(e);$('versionMessage').classList.add('warn');}
+  finally{busyVersion=false;panel.removeAttribute('aria-busy');}
+}
+async function approveVersion(){
+  const v=await desktop.versions(false);
+  if(!v.requiresForce)return false;
+  $('forceVersions').textContent=versionLabel(v);
+  $('forceReasons').textContent=v.warnings.join('\n');
+  $('forceOnce').disabled=!v.canTry;
+  const d=$('forceDialog');
+  d.returnValue='cancel';
+  const result=new Promise(resolve=>d.addEventListener('close',()=>resolve(d.returnValue),{once:true}));
+  d.showModal();
+  const choice=await result;
+  if(choice==='inspect')await versions(true);
+  return choice==='force'&&v.canTry?true:null;
+}
+if(desktop){
+  $('versions').hidden=false;
+  $('versions').onclick=()=>versions();
+  $('onlineCheck').onclick=()=>versions(true);
+  $('closeVersions').onclick=()=>{if(!busyVersion)$('versionDialog').close();};
+  $('versionDialog').oncancel=e=>{if(busyVersion)e.preventDefault();};
+  $('updateDB').onclick=()=>{if(!busyVersion&&confirmChange()){$('versionDialog').close();sync();}};
+  for(const [id,action,question] of [
+    ['chooseFolder','folder',''],['autoFolder','auto',''],
+    ['restoreDB','restoreDB','이전 DB로 복원하고 현재 계정 자료를 다시 해석할까요?'],
+    ['restoreAccount','restoreAccount','현재 계정을 최근 백업과 교체합니다. 다른 계정일 수 있습니다. 복원할까요?'],
+    ['restoreTool','rollback','이전 수집기로 복원할까요?'],['resetTool','reset','기본 수집기로 전환하고 외부 수집기 선택 기록을 초기화할까요?'],
+    ['installTool','install','새 수집기를 설치할까요? 다음 계정 갱신부터 사용합니다.']
+  ]) $(id).onclick=()=>{
+    if(!versionInfo||busyVersion||!confirmChange())return;
+    if(question&&!confirm(question+(action==='install'?'\n버전 '+versionInfo.offer.version+' · 편성 포함\nSHA-256 '+versionInfo.offer.sha256:'')))return;
+    versions(false,'변경 완료',action);
+  };
+}
+
 async function sync(){
   $('more').open=false;
   $('begin').disabled=true;
   $('progress').querySelector('h2').textContent='게임 자료 갱신';
   $('step').textContent='게임 자료를 내려받는 중…';$('cancel').hidden=true;$('progress').showModal();
-  try{await desktop.syncGame();await loadAccount();notify('게임 자료 갱신 완료');}
-  catch(e){notify('게임 자료 갱신 실패 · '+friendly(e));}
+  let message;
+  try{await desktop.syncGame();await loadAccount();message='게임 자료 갱신 완료';}
+  catch(e){message='게임 자료 갱신 실패 · '+friendly(e);}
   finally{$('progress').close();$('begin').disabled=false;}
+  notify(message);
+  await versions(true,message);
 }
 function confirmChange(){
   return ![...selections.values(),...Array.from(views.values(),v=>v.selected)].some(v=>v.size)||
@@ -811,20 +941,42 @@ function confirmChange(){
 async function refresh(file=false){
   $('more').open=false;
   if(!confirmChange())return;
+  let force=false;
+  if(!file){
+    if($('begin').disabled)return;
+    $('begin').disabled=$('refresh').disabled=true;
+    try{force=await approveVersion();}catch(e){notify(friendly(e));return;}
+    finally{$('begin').disabled=$('refresh').disabled=false;}
+    if(force===null)return;
+  }
   $('progress').querySelector('h2').textContent=file?'파일에서 가져오기':'계정 자료 갱신';
   $('step').textContent=file?'계정 파일 확인 중…':'수집기를 준비하고 있습니다. 게임의 ‘눌러서 시작’ 화면에서 기다려 주세요.';
   $('cancel').hidden=file;$('progress').showModal();
   try{
-    const result=file?await desktop.importArchive():await desktop.collect();
+    const result=file?await desktop.importArchive():await desktop.collect(force);
     if(!result)return;
     await loadAccount();
     notify((catalog?.lineups?.teams==null?'계정 갱신 완료 · 편성 미확인 · ':'계정 갱신 완료 · ')+GROUPS.map(g=>g.label+' '+result.counts[g.id]).join(' · '));
-  }catch(e){notify(friendly(e)+(catalog?' · 이전 자료와 선택을 유지합니다.':' · 다시 시도하세요.'));}
+  }catch(e){
+    const reason=friendly(e);
+    const message=reason+(catalog?' · 이전 자료와 선택을 유지합니다.':'');
+    notify(message);
+    if(!file && !reason.includes('갱신을 취소했습니다')){
+      $('progress').close();
+      $('errorDetail').textContent=message;
+      $('collectionError').showModal();
+    }
+  }
   finally{$('progress').close();}
 }
 $('progress').oncancel=e=>{e.preventDefault();if(!$('cancel').hidden)desktop.cancel();};
 $('cancel').onclick=()=>desktop.cancel();
 if(desktop){
+  $('showLog').onclick=$('errorLog').onclick=async()=>{
+    $('more').open=false;
+    $('logBody').textContent=await desktop.collectionLog().catch(()=>'진단 기록을 읽을 수 없습니다.');
+    $('logDialog').showModal();
+  };
   desktop.onProgress(text=>$('step').textContent=text);
   desktop.onSyncProgress(p=>$('step').textContent='게임 자료 준비 중 '+p.done+' / '+p.total+' · '+p.filename);
   $('warpRefresh').onclick=()=>$('warpStart').showModal();

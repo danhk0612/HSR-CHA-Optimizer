@@ -21,7 +21,7 @@ export function buildInventoryCatalog(report) {
     rows.push({
       calculatedStats: report.supplemental?.calculatedStats?.[c.key],
       equipment: [...c.equippedLightConeKeys, ...c.equippedRelicKeys],
-      key: c.key, group: 'characters', id: String(c.id), name: c.name,
+      key: c.key, group: 'characters', id: String(c.id), name: c.name, resolved:c.resolved,
       rarity: finite(c.game?.rarity), level: finite(c.raw.level),
       ascension: finite(c.raw.ascension), eidolon: finite(c.raw.eidolon),
       element: c.game?.element ?? null, elementName: c.game?.elementName ?? null,
@@ -34,7 +34,7 @@ export function buildInventoryCatalog(report) {
   }
   for (const cone of report.lightCones) {
     rows.push({
-      key: cone.key, group: 'lightCones', id: String(cone.id), name: cone.name,
+      key: cone.key, group: 'lightCones', id: String(cone.id), name: cone.name, resolved:cone.resolved,
       rarity: finite(cone.rarity), level: finite(cone.raw.level),
       ascension: finite(cone.raw.ascension),
       superimposition: finite(cone.raw.superimposition),
@@ -49,7 +49,8 @@ export function buildInventoryCatalog(report) {
     const raw = relic.raw;
     rows.push({
       key: relic.key, group: ORNAMENT_SLOTS.has(raw.slot) ? 'ornaments' : 'relics',
-      id: String(relic.setId), name: raw.name ?? relic.setName ?? String(relic.setId),
+      id: String(relic.setId), resolved:relic.resolved,
+      name: relic.resolved === false ? relic.name : raw.name || relic.setName || String(relic.setId),
       rarity: finite(raw.rarity), level: finite(raw.level),
       setId: relic.setId, setName: relic.setName,
       slot: raw.slot ?? null, mainstat: raw.mainstat ?? null,
@@ -75,13 +76,15 @@ export function buildInventoryCatalog(report) {
     rows.push({
       currency: !!material.koreanName && ['101','102','251','252'].includes(String(material.raw.id)),
       key: material.key, group: 'materials', id: value(material.raw.id),
-      name: material.koreanName ?? material.raw.name ?? String(material.raw.id),
+      resolved:material.resolved, name: material.name ?? material.koreanName ?? material.raw.name ?? String(material.raw.id),
       count: finite(material.raw.count), rarity: null,
     });
   }
   return { schemaVersion: 1, metadata: report.metadata, lineups:report.lineups,
     coverage: report.coverage, audit: report.audit, funds: report.resources.gacha,
     groups: INVENTORY_GROUPS,
+    unresolvedCounts: Object.fromEntries(Object.keys(INVENTORY_GROUPS).map(
+      group => [group, rows.filter(r => r.group === group && r.resolved === false).length])),
     counts: Object.fromEntries(Object.keys(INVENTORY_GROUPS).map(
       group => [group, rows.filter(r => r.group === group).length])),
     rows };
@@ -108,6 +111,7 @@ export function filterInventoryCatalog(rows, filter = {}) {
   const set = (name, key) => !filter[name]?.length || filter[name].includes(key);
   const selected = rows.filter(item =>
     (category === 'all' || item.group === category) &&
+    (!filter.unresolved || item.resolved === false) &&
     (!q || [item.name, item.id, item.setName, item.equippedName]
       .some(s => value(s).toLocaleLowerCase('ko').includes(q))) &&
     set('rarities', item.rarity) &&
@@ -254,7 +258,7 @@ function humanRows(report) {
   });
   for (const r of [...report.relics, ...(report.ornaments ?? [])]) list.push({
     group: ORNAMENT_SLOTS.has(r.raw.slot) ? 'ornaments' : 'relics',
-    name: r.setName ?? r.raw.name ?? r.setId, rarity: r.raw.rarity, level: r.raw.level,
+    name: r.name ?? r.setName ?? r.raw.name ?? r.setId, rarity: r.raw.rarity, level: r.raw.level,
     detail: '부위 ' + r.raw.slot + ' / 주옵션 ' +
       (r.mainstatDetail?.name ?? r.raw.mainstat) +
       (r.mainstatDetail?.value == null ? '' :
@@ -263,7 +267,7 @@ function humanRows(report) {
       ' / 장착 ' + (r.equippedCharacterName ?? (r.equippedBy.status === 'unequipped' ? '없음' : '미확인')),
   });
   for (const m of report.resources?.materials ?? []) list.push({
-    group: 'materials', name: m.koreanName ?? m.raw.name ?? m.raw.id,
+    group: 'materials', name: m.name ?? m.koreanName ?? m.raw.name ?? m.raw.id,
     rarity: null, level: null, detail: '수량 ' + (m.raw.count ?? '?'),
   });
   return list;

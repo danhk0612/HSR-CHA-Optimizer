@@ -52,11 +52,15 @@ test('explicit direct selections are collected for output with per-tab ordering'
 test('packaged Electron smoke verifies actual tab interactions, not only presence of controls', () => {
   const inlineScripts = [...desktop.matchAll(/executeJavaScript\(`([\s\S]*?)`\)/g)]
     .map(match => match[1]);
-  assert.equal(inlineScripts.length, 2);
+  assert.equal(inlineScripts.length, 3);
   for (const script of inlineScripts) {
     assert.doesNotThrow(() => new Function('return ' + script));
   }
-  const interaction = inlineScripts[1];
+  const collection = inlineScripts[1];
+  assert.ok(collection.includes("byId('progress').open"));
+  assert.ok(collection.includes("byId('collectionError').open"));
+  assert.ok(collection.includes("byId('errorDetail').textContent.includes('종료 코드 7')"));
+  const interaction = inlineScripts[2];
   for (const expected of [
     "field('characters', 'query')",
     "field('lightCones', 'query')",

@@ -1,7 +1,7 @@
 import { normalizeLineups } from './lineups.mjs';
 import { calculateStats } from './calculated-stats.mjs';
 import { createHash } from 'node:crypto';
-import { resolveCharacterName } from './ai-report.mjs';
+import { resolveCharacterName, itemLabel, relicLabel } from './ai-report.mjs';
 import { createRelicIndex, enrichRelic } from './relic-stats.mjs';
 
 export const FULL_ACCOUNT_SCHEMA = 1;
@@ -35,7 +35,7 @@ function makeRoster(scanner, tables) {
     return {
       key: itemKey('character', index),
       id: String(owned.id),
-      name: resolveCharacterName(owned, tables),
+      name: resolveCharacterName(owned, tables), resolved:itemLabel('캐릭터', owned.id, ref).resolved,
       game: ref ? {
         name: resolveCharacterName(owned, tables),
         rarity: Number.isInteger(ref.rarity) ? ref.rarity : null,
@@ -75,7 +75,7 @@ function exportCones(scanner, tables, idToEntries) {
     const definition = tables.light_cones?.[id];
     return {
       key, scanIndex: index, inventoryId: item._uid ?? null,
-      id, name: definition?.name ?? item.name ?? null,
+      id, ...itemLabel('광추', id, definition),
       rarity: Number.isInteger(definition?.rarity) ? definition.rarity : null,
       path: definition?.path ?? null,
       pathName: tables.paths?.[definition?.path]?.name ?? null,
@@ -93,7 +93,7 @@ function exportRelics(scanner, tables, idToEntries) {
     if (equipped.status === 'owned') idToEntries.get(equipped.characterId)[0].equippedRelicKeys.push(key);
     return {
       key, scanIndex, inventoryId: item._uid ?? null,
-      setId: String(item.set_id),
+      setId: String(item.set_id), ...relicLabel(item, tables),
       setName: tables.relic_sets?.[String(item.set_id)]?.name ?? null,
       equippedBy: equipped,
       ...withoutAccountIdentity(enrichRelic(item, tables, index)),
@@ -165,6 +165,7 @@ export function buildFullAccountReport(scanner, tables, manifest, extra = {}) {
     key: itemKey('material', scanIndex),
     raw: withoutAccountIdentity(item),
     koreanName: tables.items?.[String(item.id)]?.name ?? null,
+    ...itemLabel('재료', item.id, tables.items?.[String(item.id)]),
   }));
   const characterStats = extra.characterStats?.characters ?? {};
   const existingIds = new Set(roster.map(c => c.id));

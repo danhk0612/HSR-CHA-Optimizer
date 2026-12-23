@@ -6,7 +6,7 @@ import { MANUAL_STAT_FIELDS } from './character-stats.mjs';
 function characterEffects(characters, tables) {
   const skills = {}, ranks = {}, traces = {}, byCharacter = {};
   for (const { id } of characters) {
-    const ref = tables.characters[id];
+    const ref = tables.characters?.[id];
     if (!ref) continue;
     byCharacter[id] = { skills:ref.skills, ranks:ref.ranks, traces:ref.skill_trees };
     for (const key of ref.skill_trees ?? []) {
@@ -17,13 +17,13 @@ function characterEffects(characters, tables) {
         properties:node.levels?.map(level => level.properties).filter(values => values?.length) };
     }
     for (const key of ref.skills ?? []) {
-      const skill = tables.character_skills[key];
+      const skill = tables.character_skills?.[key];
       if (!skill) { skills[key] = null; continue; }
       const { name, type, desc, params } = skill;
       skills[key] = { name, type, desc, params };
     }
     for (const key of ref.ranks ?? []) {
-      const rank = tables.character_ranks[key];
+      const rank = tables.character_ranks?.[key];
       if (!rank) { ranks[key] = null; continue; }
       const { name, desc, level_up_skills } = rank;
       ranks[key] = { name, desc, level_up_skills };
@@ -58,7 +58,7 @@ export function exportPurpose(report, tables, request) {
     const { key, setId, setName, mainstatDetail, substats, previewSubstats, rerollSubstats, raw } = item;
     const { rarity, level, slot, mainstat, lock, discard } = raw;
     const stats = values => values?.map(({ displayValue, ...s }) => ({ ...s, unit:s.unit ?? 'unknown' }));
-    return { key, setId, setName, rarity, level, slot, lock, discard, mainstat, mainstatDetail,
+    return { key, setId, setName, resolved:item.resolved, name:item.name, rarity, level, slot, lock, discard, mainstat, mainstatDetail,
       substats:stats(substats), previewSubstats:stats(previewSubstats), rerollSubstats:stats(rerollSubstats),
       equippedBy:owner(item) };
   };
@@ -84,7 +84,7 @@ export function exportPurpose(report, tables, request) {
   if (purpose === 'all' || purpose === 'gacha' || selected.resources?.materials) {
     const materials = selected.resources?.materials ?? [];
     resources.materials = report.resources.materials === null ? null :
-      materials.map(({ key, koreanName, raw }) => ({ key, id:String(raw.id), name:koreanName ?? raw.name,
+      materials.map(({ key, koreanName, name, resolved, raw }) => ({ key, id:String(raw.id), resolved, name:name ?? koreanName ?? raw.name,
         count:raw.count, expireTime:raw.expire_time }));
     if (purpose !== 'direct') resources.ticketKeys = Object.fromEntries(['101','102'].map(id =>
       [id, catalog.rows.find(r => r.currency && r.id === id)?.key ?? null]));
@@ -114,16 +114,16 @@ export function exportPurpose(report, tables, request) {
     coverage:{ scan:report.coverage, scanAudit:report.audit,
       missingStats:supplemental ? selected.characters.filter(c => !calculated?.[c.key]?.values).map(c => c.key) : [],
       missingMainStats:[...selected.relics,...selected.ornaments].filter(r => !r.mainstatDetail).map(r => r.key) },
-    characters:selected.characters.map(({ key,id,name,game,raw,equippedLightConeKeys,equippedRelicKeys }) => {
+    characters:selected.characters.map(({ key,id,name,resolved,game,raw,equippedLightConeKeys,equippedRelicKeys }) => {
       const { level, ascension, eidolon, skills, traces, memosprite, affinitive_eidolons } = raw;
-      return { key,id,name,calculatedStats:calculated?.[key],path:game?.path ?? raw.path,element:game?.element,rarity:game?.rarity,level,ascension,eidolon,
+      return { key,id,name,resolved,calculatedStats:calculated?.[key],path:game?.path ?? raw.path,element:game?.element,rarity:game?.rarity,level,ascension,eidolon,
         skills,traces,memosprite,affinitive_eidolons,ability_version:raw.ability_version ?? 'unknown',
         equippedLightConeKeys,equippedRelicKeys };
     }),
     lightCones:selected.lightCones.map(item => {
       const { key,id,name,path,rarity,raw } = item;
       const { level,ascension,superimposition,lock } = raw;
-      return { key,id,name,path,rarity,level,ascension,superimposition,lock,equippedBy:owner(item) };
+      return { key,id,name,resolved:item.resolved,path,rarity,level,ascension,superimposition,lock,equippedBy:owner(item) };
     }),
     relics:selected.relics.map(relic), ornaments:selected.ornaments.map(relic),
     resources,supplemental,reference:selected.reference,

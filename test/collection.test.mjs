@@ -1,3 +1,5 @@
+import { PassThrough } from 'node:stream';
+import { monitorState, lastLog, diagnostics } from '../src/collection-diagnostics.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -30,6 +32,26 @@ test('download fails closed, rejects modified bytes and reuses verified tool', a
   assert.equal(await prepareTool(root,'pcap',signal,fail,hash),path);
   await assert.rejects(prepareTool(root,'pcap',signal,download),/SHA-256/);
   assert.equal(await readFile(path,'utf8'),'mock');
+});
+test('collector progress distinguishes process, missing file and launch failures', async t=>{
+  const root=await setup(t), messages=[];
+  const attempt=(events,timeout=3000)=>collect(root,text=>messages.push(text),new AbortController().signal,{
+    prepare:async()=>'mock', timeout,
+    run(){
+      const child=Object.assign(new EventEmitter(),{kill(){}});
+      queueMicrotask(()=>events(child));
+      return child;
+    }
+  });
+  await assert.rejects(attempt(child=>child.emit('spawn'),1400),/시간 초과.*결과 파일 대기/);
+  assert.ok(messages.some(text=>/1초 경과.*프로세스 실행 중/s.test(text)));
+  await assert.rejects(attempt(child=>child.emit('close',0),700),/시간 초과.*실행기 종료.*결과 파일 대기/);
+  assert.ok(messages.some(text=>text.includes('별도 수집 프로세스')));
+  await assert.rejects(attempt(child=>child.emit('close',7)),/종료 코드 7/);
+  await assert.rejects(attempt(child=>{
+    child.emit('error',{code:'EACCES'});
+    child.emit('close',-1);
+  }),/실행 실패.*EACCES/);
 });
 test('late files, partial writes, old results, invalid accounts, cancellation and zero counts', async t=>{
   const root=await setup(t);
@@ -129,4 +151,39 @@ test('lineups belong only to the accepted snapshot, including upgrades and cance
   assert.deepEqual(await current(),{teams:false});
   await save(snapshot);
   assert.equal(await current(),undefined);
+});
+
+test('Windows status requires recognizable evidence, including localized stopped state',()=>{
+  assert.equal(monitorState('패킷 모니터가 실행되고 있지 않습니다.'),'중지됨');
+  assert.equal(monitorState('Packet Monitor is not running.'),'중지됨');
+  assert.equal(monitorState('    패킷 카운터, 패킷 캡처\n로깅 모드: 실시간'),'패킷 캡처 실행 중');
+  assert.match(monitorState('Logging mode: Real-Time'),/캡처 여부 미확인/);
+  assert.equal(monitorState('Access is denied.'),'조회 권한 없음');
+  assert.equal(monitorState('unknown'),'상태 확인 불가');
+});
+test('collector streams are filtered, including fragmented errors despite zero exit',async t=>{
+  const root=await setup(t);
+  const run=()=>{
+    const proc=Object.assign(new EventEmitter(),{kill(){},stdout:new PassThrough(),stderr:new PassThrough()});
+    setImmediate(()=>{
+      proc.emit('spawn');
+      proc.stdout.end('INFO listening with a timeout of 120 seconds...\nuid=123456789 secret\n');
+      proc.stderr.write('Failed to start pack');
+      proc.stderr.end('et capture: os error 5 private-path\n');
+      setImmediate(()=>proc.emit('close',0));
+    });
+    return proc;
+  };
+  await assert.rejects(collect(root,()=>{},new AbortController().signal,{
+    run,prepare:async()=>'mock',timeout:3000,probe:async()=>'중지됨'
+  }),/종료 코드 0.*패킷 캡처 시작 실패/s);
+  const text=await lastLog(root);
+  assert.match(text,/수집 대기 시작/);
+  assert.match(text,/접근 권한 거부/);
+  assert.doesNotMatch(text,/123456789|secret|private-path/);
+  const next=diagnostics(root,'pktmon',async()=>{throw Error('private-path');});
+  next.poll();
+  await next.finish();
+  assert.match(await lastLog(root),/조회 실패/);
+  assert.doesNotMatch(await lastLog(root),/수집 대기 시작|private-path/);
 });
