@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "workflow": {
+    "run": 51538453984,
+    "commit": "1a99f8bd68954a17d241918c40557356879af80a"
+  },
+  "collectors": [
+    {
+      "version": "0.21.0-lineups.1",
+      "build": "0.21.0-lineups.1",
+      "lineups": true,
+      "accountSchemaVersion": 4,
+      "supportedGameVersions": [
+        "4.8"
+      ],
+      "sha256": "6538d523a445ecff5b992be2cdc602ab6d76a8fe01d1deb3459e7d95769fd3b7",
+      "source": "1d452e8568d4e87b257d2b05638479bfb7994e09",
+      "library": "b46b09f82321be1b4ba94d60808e00595a009f17"
+    }
+  ]
+}
