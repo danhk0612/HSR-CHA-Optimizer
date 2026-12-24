@@ -48,7 +48,7 @@ const item={version:'1.0.0',build:'1.0.0',lineups:true,supportedGameVersions:['4
 const vault={isEncryptionAvailable:()=>true,encryptString:t=>Buffer.from(t),decryptString:b=>b.toString()};
 const head={sha:'a'.repeat(40),author:{id:10498064},committer:{login:'web-flow'},commit:{verification:{verified:true,reason:'valid'}}};
 const request=(commit=head,record=item,body=bytes,final)=>async url=>{
-  if(url.startsWith('https://api.github.com'))return {ok:true,json:async()=>[commit]};
+  if(url.startsWith('https://api.github.com'))return {ok:true,json:async()=>url.includes('updates/automatic.json')?[]:[commit]};
   if(url.startsWith('https://raw.githubusercontent.com')){
     assert.ok(url.includes(head.sha));
     return {ok:true,json:async()=>({schemaVersion:1,collectors:[record]})};
@@ -77,7 +77,7 @@ test('verified update, offline use, rollback and failed update leave a working s
   assert.equal(await offline.active(),null);
   await offline.rollback();
   for(const final of [undefined,'https://example.org/file']){
-    const bad=collectorManager(root,vault,request(head,{...item,sha256:'b'.repeat(64)},bytes,final));
+    const bad=collectorManager(root,vault,request(head,{...item,version:'1.0.1',sha256:'b'.repeat(64)},bytes,final));
     await bad.check('4.8.0');
     await assert.rejects(bad.install('b'.repeat(64)),/다운로드|SHA-256/);
     assert.equal((await bad.active()).version,'1.0.0');

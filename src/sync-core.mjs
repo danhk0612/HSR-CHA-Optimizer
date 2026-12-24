@@ -79,8 +79,30 @@ export async function restoreGameData(root = process.cwd()) {
   return updateGame(root, stageRestore);
 }
 
-export async function syncGameData(root = process.cwd(), onProgress = () => {}, fetchImpl = fetch) {
+// The automatic path downloads tables only after an upgrade or a newer same-version revision.
+export async function syncIfNewer(root, fetchImpl = fetch) {
   const info = await sourceInfo(fetchImpl);
+  const store = resolve(root, '.local-data', 'game');
+  const current = await readPreviousGameSnapshot(store);
+  if (current) {
+    if (!validSnapshot(current)) throw Error('현재 게임 자료 경로가 잘못되었습니다.');
+    const order = info.version.localeCompare(current.version, 'en', {numeric:true});
+    if (order < 0) return {online:info.version, changed:false};
+    if (order === 0) {
+      const manifest = JSON.parse(await readFile(join(store, current.version, LANGUAGE, 'manifest.json'), 'utf8'));
+      if (!Number.isFinite(info.timestamp) || info.timestamp <= (manifest.sourceTimestamp ?? 0))
+        return {online:info.version, changed:false};
+    }
+  }
+  const result = await downloadGame(root, info, () => {}, fetchImpl);
+  return {online:info.version, changed:result.changes.status !== 'unchanged' || current?.version !== info.version};
+}
+
+export async function syncGameData(root = process.cwd(), onProgress = () => {}, fetchImpl = fetch) {
+  return downloadGame(root, await sourceInfo(fetchImpl), onProgress, fetchImpl);
+}
+
+async function downloadGame(root, info, onProgress, fetchImpl) {
   const { version, folder } = info;
   return updateGame(root, async (_store, staging) => {
     const files = [];

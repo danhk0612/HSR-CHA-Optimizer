@@ -30,6 +30,8 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: '24'}
+      - name: Check updater and account compatibility
+        run: node --test test/compatibility.test.mjs test/automatic.test.mjs test/collector-channel.test.mjs test/collection.test.mjs
       - id: info
         run: node scripts/collector/check.mjs
   build:
@@ -57,3 +59,45 @@ jobs:
             candidate/LICENSE
           if-no-files-found: error
           retention-days: 7
+  publish:
+    needs: [check, build]
+    if: github.event_name == 'schedule' || inputs.publish
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: collector
+          path: candidate
+      - name: Verify release assets and publish signed catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GAME: ${{ needs.check.outputs.game }}
+          VERSION: ${{ needs.check.outputs.version }}
+          SHA: ${{ needs.check.outputs.sha }}
+          LIB: ${{ needs.check.outputs.lib }}
+        run: node scripts/collector/publish.mjs
+  notify:
+    needs: [check, build, publish]
+    if: failure() && (github.event_name == 'schedule' || inputs.publish)
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Report one issue per candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          title="수집기 자동 업데이트 확인 필요 · ${VERSION:-upstream}"
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          count=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --json title | jq --arg t "$title" '[.[] | select(.title==$t)]|length')
+          if [ "$count" = 0 ]; then
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "자동 빌드 또는 배포 검증 실패. [실행 기록]($url)"
+          fi

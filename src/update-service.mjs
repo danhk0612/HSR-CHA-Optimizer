@@ -1,28 +1,106 @@
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { readFile, mkdir, writeFile, rename, rm } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { onlineVersion, previousGameVersion, restoreGameData } from './sync-core.mjs';
+import { onlineVersion, previousGameVersion, restoreGameData, syncIfNewer } from './sync-core.mjs';
 import { chooseGame, detectGame, compatibility } from './game-compatibility.mjs';
 import { getAccountRecovery, restoreAccountBackup } from './account-recovery.mjs';
-import { collectorManager, bundled } from './collector-updates.mjs';
+import { collectorManager, bundled, supports } from './collector-updates.mjs';
 
-export function updateService(root,vault,smoke=false) {
-  const manager=collectorManager(root,vault);
+const defaults={startup:true,beforeCollect:true,gameData:true,collector:true,experimental:false};
+function validateSettings(value){
+  if(!value || Object.keys(value).length!==Object.keys(defaults).length ||
+      !Object.keys(defaults).every(key=>typeof value[key]==='boolean'))
+    throw Error('자동 업데이트 설정을 확인하세요.');
+  return value;
+}
+
+export function updateService(root,vault,smoke=false,request=fetch) {
+  const manager=collectorManager(root,vault,request);
   const base=join(root,'.local-data');
+  const config=join(base,'update-settings.json');
   let online=null, note='온라인 확인 전';
-  async function status(check=false) {
-    const [game,db,recovery,previousDB]=await Promise.all([
+
+  async function readSettings(){
+    try { return validateSettings(JSON.parse(await readFile(config,'utf8'))); }
+    catch(e){
+      if(e.code==='ENOENT') return {...defaults};
+      note='자동 업데이트 설정을 읽지 못해 자동 확인을 중지했습니다. 설정을 다시 저장하세요.';
+      return {...defaults,startup:false,beforeCollect:false,gameData:false,collector:false};
+    }
+  }
+  async function saveSettings(settings){
+    validateSettings(settings);
+    await mkdir(base,{recursive:true});
+    const temp=config+'.'+randomUUID();
+    try {
+      await writeFile(temp,JSON.stringify(settings),{flag:'wx'});
+      await rename(temp,config);
+    } finally { await rm(temp,{force:true}).catch(()=>{}); }
+  }
+  // Pause automatic replacement before restoring, including across a restart.
+  async function restore(key,work){
+    const settings=await readSettings();
+    if(settings[key]) await saveSettings({...settings,[key]:false});
+    try { await work(); }
+    catch(e){
+      if(settings[key]) await saveSettings(settings);
+      throw e;
+    }
+    note=(key==='gameData'?'게임 DB':'수집기')+' 복원 완료 · 해당 자동 업데이트를 껐습니다.';
+  }
+
+  async function status(check=false,trigger=null){
+    const [game,local,recovery,backup,settings]=await Promise.all([
       smoke?{installed:null,source:'모의 검사'}:detectGame(root),
       readFile(join(base,'game','current.json'),'utf8').then(text=>JSON.parse(text).version).catch(()=>null),
-      getAccountRecovery(root),previousGameVersion(root)
+      getAccountRecovery(root),previousGameVersion(root),readSettings()
     ]);
-    if(check && !smoke){
-      const [a,b]=await Promise.allSettled([onlineVersion(),manager.check(game.installed||db)]);
-      online=a.status==='fulfilled'?a.value:'조회 실패';
-      note=b.status==='fulfilled'?b.value:(b.reason?.message==='fetch failed'?'오프라인 · 설치본 유지':b.reason.message);
-      await mkdir(base,{recursive:true});
-      const info={at:new Date().toISOString(),installed:game.installed,db,online,collector:b.status==='fulfilled'?b.value:'조회 실패'};
-      await writeFile(join(base,'update-last.log'),JSON.stringify(info)).catch(()=>{note+=' · 기록 저장 실패';});
+    let db=local, previousDB=backup;
+    const messages=[];
+    let changedDB=false, changedTool=false;
+    if(!smoke && (check || (trigger && settings[trigger]))){
+      try {
+        if(trigger && settings.gameData){
+          const result=await syncIfNewer(root,request);
+          online=result.online;
+          changedDB=result.changed;
+          if(changedDB){
+            previousDB=db;
+            db=online;
+            messages.push('게임 DB '+online+' 갱신 완료');
+          }
+        } else online=await onlineVersion(request);
+      } catch {
+        online='조회 실패';
+        messages.push(db?'게임 DB 확인 또는 갱신 실패 · 기존 자료 유지':'게임 DB를 받지 못했습니다.');
+      }
+      const target=game.installed||db;
+      let collector='조회 실패';
+      try {
+        collector=note=await manager.check(target,settings.experimental);
+        if(trigger && settings.collector){
+          const {offer}=await manager.status();
+          if(offer && (!offer.experimental || settings.experimental) && supports(offer,target)){
+            // Preserve a verified rollback point. Do not replace a damaged selection silently.
+            await manager.active();
+            await manager.install(offer.sha256);
+            changedTool=true;
+            note='수집기 '+offer.version+' 설치 완료';
+            messages.push(note);
+          }
+        }
+      } catch(e) {
+        note=e.message==='fetch failed'?'오프라인 · 설치본 유지':e.message;
+        messages.push('수집기 확인 또는 설치 실패 · 기존 버전 유지');
+      }
+      const info={at:new Date().toISOString(),trigger:trigger||'manual',installed:game.installed,
+        db,online,collector,changedDB,changedTool,summary:messages.join(' · ')};
+      try {
+        await mkdir(base,{recursive:true});
+        await writeFile(join(base,'update-last.log'),JSON.stringify(info));
+      } catch {note+=' · 기록 저장 실패';}
     }
+    const result={changedDB,changedTool,summary:messages.join(' · ')};
     let tools;
     try {tools=await manager.status();}
     catch {tools={current:bundled,broken:true};}
@@ -31,13 +109,16 @@ export function updateService(root,vault,smoke=false) {
       state.canTry=false;
       state.warnings.push('설치 정보가 손상되었습니다. 기본 수집기로 복원하세요.');
     }
-    const target=game.installed||db;
-    if (!target || !tools.offer?.supportedGameVersions.includes(target.split('.').slice(0,2).join('.')))
-      tools.offer=null;
-    return {...game,...state,...tools,db,previousDB,recovery,online,note};
+    if (!tools.offer || !supports(tools.offer,game.installed||db) ||
+        (tools.offer.experimental && !settings.experimental)) tools.offer=null;
+    return {...game,...state,...tools,db,previousDB,recovery,online,note,settings,...result};
   }
   return {
     status,
+    async automatic(trigger){
+      if(!['startup','beforeCollect'].includes(trigger)) throw Error('지원하지 않는 자동 확인 시점입니다.');
+      return status(false,trigger);
+    },
     async options(force){
       const active=await manager.active();
       const {installed}=await detectGame(root);
@@ -45,18 +126,20 @@ export function updateService(root,vault,smoke=false) {
     },
     async change(action,value){
       switch(action){
+        case 'settings': await saveSettings(value); note='업데이트 설정 저장 완료'; break;
         case 'folder': await chooseGame(root,value); break;
         case 'auto': await chooseGame(root,null); break;
-        case 'restoreDB': await restoreGameData(root); break;
+        case 'restoreDB': await restore('gameData',()=>restoreGameData(root)); break;
         case 'restoreAccount': await restoreAccountBackup(root); break;
         case 'install':
           if(!value || (await status()).offer?.sha256!==value) throw Error('호환성 정보를 다시 확인하세요.');
-          await manager.install(value); break;
-        case 'rollback': await manager.rollback(); break;
-        case 'reset': await manager.reset(); break;
+          await manager.install(value);
+          note='수집기 설치 완료';
+          break;
+        case 'rollback': await restore('collector',()=>manager.rollback()); break;
+        case 'reset': await restore('collector',()=>manager.reset()); break;
         default: throw Error('지원하지 않는 작업입니다.');
       }
-      if(action!=='restoreAccount') note='변경됨 · 온라인 확인 필요';
       return status(action==='folder'||action==='auto');
     }
   };

@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('hsrDesktop', {
   collectWarps: () => ipcRenderer.invoke('hsr:collect-warps'),
   collectionLog: () => ipcRenderer.invoke('hsr:collection-log'),
   collect: force => ipcRenderer.invoke('hsr:collect',force===true),
+  automatic: trigger => ipcRenderer.invoke('hsr:automatic',trigger),
   versions: check => ipcRenderer.invoke('hsr:versions',check===true),
   updateAction: (action,value) => ipcRenderer.invoke('hsr:update-action',action,value),
   cancel: () => ipcRenderer.invoke('hsr:cancel'),

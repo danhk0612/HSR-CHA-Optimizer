@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HSR-CHA-Optimizer 0.4.0 · 계정 자료</title>
+<title>HSR-CHA-Optimizer 0.4.1 · 계정 자료</title>
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -112,6 +112,9 @@ article{word-break:keep-all;margin:auto;width:min(510px,90vw);padding:20px}
 #versionDialog details{margin:12px 0}
 #versionDialog summary{background:#f5f7fa}
 #versionDialog[aria-busy] button{pointer-events:none;opacity:.5}
+#autoSettings fieldset{border:0;padding:12px 0;margin:0;display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+#autoSettings label{cursor:pointer}
+#autoSettings small{display:block;margin:5px 0 10px}
 #versionMessage,#forceReasons{padding:10px 13px;border-radius:6px;background:#eaf5ee;color:#1c6244}
 #versionMessage.warn,#forceReasons{background:#fff4db;color:#774700}
 .versionGrid{display:grid;grid-template-columns:125px 1fr;gap:9px;padding:3px 0 16px}
@@ -171,7 +174,7 @@ article{word-break:keep-all;margin:auto;width:min(510px,90vw);padding:20px}
  <div class="line"><span class="grow"></span><button id="warpDismiss">취소</button><button id="warpGo" class="primary">기록을 열었습니다</button></div>
 </dialog>
 <dialog id="versionDialog" aria-labelledby="versionTitle">
- <div class="line"><h2 id="versionTitle" class="grow">버전과 복원</h2><small>Optimizer 0.4.0</small></div>
+ <div class="line"><h2 id="versionTitle" class="grow">버전과 복원</h2><small>Optimizer 0.4.1</small></div>
  <div id="versionMessage" role="status"></div>
  <div class="versionGrid">
   <span>설치된 게임</span><strong id="installedVersion"></strong>
@@ -182,6 +185,17 @@ article{word-break:keep-all;margin:auto;width:min(510px,90vw);padding:20px}
  <div class="line"><button id="onlineCheck">온라인 확인</button><button id="chooseFolder">게임 폴더 지정</button><button id="autoFolder">자동 감지</button></div>
  <p id="toolStatus"></p>
  <div class="line"><button id="installTool" class="primary" hidden>수집기 설치</button><button id="restoreTool" hidden>이전 수집기 복원</button><button id="resetTool" hidden>기본 수집기 복원</button></div>
+ <details id="autoSettings"><summary>자동 업데이트 설정</summary>
+  <fieldset id="autoOptions" aria-label="자동 업데이트 설정">
+   <label><input type="checkbox" name="startup">실행할 때 확인</label>
+   <label><input type="checkbox" name="beforeCollect">계정 갱신 전에 확인</label>
+   <label><input type="checkbox" name="gameData">게임 자료 자동 갱신</label>
+   <label><input type="checkbox" name="collector">검증된 수집기 자동 설치</label>
+   <label><input type="checkbox" name="experimental">실험적 수집기 허용</label>
+  </fieldset>
+  <small>확인 시점과 자동 적용할 항목을 선택하세요. 업데이트에 실패하면 기존 버전을 유지합니다. 실험적 수집기는 일부 기능이 불안정할 수 있습니다.</small>
+  <button id="saveSettings">설정 저장</button>
+ </details>
  <details open><summary>게임 자료 변경 및 미등록 항목</summary><p id="dbSummary"></p></details>
  <details><summary>백업 및 부분 수집 검토</summary><p id="backupSummary"></p>
  <div class="line"><button id="restoreDB">이전 DB 복원</button><button id="restoreAccount">계정 백업 복원</button></div></details>
@@ -807,7 +821,7 @@ async function state(){
   if(!r.ok)throw Error(await r.text());
   return r.json();
 }
-async function loadAccount(auto=false){
+async function loadAccount(preserveSelection=false){
   accountState=await state();
   $('more').hidden=!desktop;
   $('importArchive').disabled=!accountState.gameReady;
@@ -821,16 +835,21 @@ async function loadAccount(auto=false){
       '캐릭터와 장비 이름을 표시하기 위해 공개 게임 자료를 내려받습니다.';
     $('begin').textContent=game?'계정 자료 갱신':'게임 자료 다시 받기';
     $('begin').hidden=!desktop;
-    if(auto&&desktop&&!game&&!accountState.smokeMode)await sync();
     return;
   }
-  catalog=desktop?await desktop.getInventoryCatalog():await (await fetch('/api/inventory/catalog')).json();
-  quickByPurpose.clear();selections.clear();views.clear();$('tabPanels').replaceChildren();
-  directTab=activeGroup='characters';lastPurpose='';
-  $('purpose').value='';$('limit').checked=false;
+  const next=desktop?await desktop.getInventoryCatalog():await (await fetch('/api/inventory/catalog')).json();
+  const keep=preserveSelection&&catalog?.metadata.importedAt&&catalog.metadata.importedAt===next.metadata.importedAt;
+  if(!keep){
+    quickByPurpose.clear();selections.clear();views.clear();
+    directTab=activeGroup='characters';lastPurpose='';
+    $('purpose').value='';$('limit').checked=false;
+  }
+  catalog=next;
+  $('tabPanels').replaceChildren();
   for(const group of GROUPS){
     const rows=catalog.rows.filter(row=>row.group===group.id);
     const view=createView(group,rows);
+    if(keep)view.selected=views.get(group.id).selected;
     views.set(group.id,view);$('tabPanels').append(view.root);renderView(view);
   }
   $('start').hidden=true;
@@ -850,6 +869,7 @@ let versionInfo;
 const versionLabel=v=>'설치 게임 '+(v.installed||'미확인')+' · DB '+(v.db||'없음')+' · 수집기 지원 '+v.current.supportedGameVersions.map(x=>x+'.x').join(', ');
 function showVersions(v,message=''){
   versionInfo=v;
+  for(const option of $('autoOptions').elements)option.checked=v.settings[option.name]===true;
   $('installedVersion').textContent=(v.installed||'미확인')+' · '+v.source;
   $('dbVersion').textContent=(v.db||'없음')+' · 온라인 '+(v.online||'미확인');
   $('toolVersion').textContent=v.current.version+' · 지원 '+v.current.supportedGameVersions.map(x=>x+'.x').join(', ');
@@ -857,7 +877,7 @@ function showVersions(v,message=''){
   $('snapshotVersion').textContent=accountState.accountReady?date(accountState.importedAt)+' · 저장 당시 DB '+(gameVersion||'미확인'):'보관된 계정 없음';
   $('versionMessage').textContent=[message,...v.warnings].filter(Boolean).join('\n')||'설치 게임과 DB가 일치하고 수집기 지원 범위에 포함됩니다.';
   $('versionMessage').classList.toggle('warn',!!v.warnings.length);
-  $('toolStatus').textContent=v.note+(v.offer?' · '+v.offer.version+' (편성 포함)':'');
+  $('toolStatus').textContent=v.note+(v.offer?' · '+v.offer.version+(v.offer.experimental?' (실험적)':'')+(v.offer.lineups?' (편성 포함)':''):'');
   $('installTool').hidden=!v.offer;
   $('restoreTool').hidden=!v.previous;
   $('restoreTool').textContent='이전 수집기 복원 '+(v.previous?.version||'');
@@ -873,26 +893,43 @@ function showVersions(v,message=''){
   $('restoreAccount').disabled=!backup||!v.db;
 }
 let busyVersion=false;
-async function versions(check=false,message='',action=null){
+async function versions(check=false,message='',action=null,value){
   if(busyVersion)return;
   busyVersion=true;
   $('more').open=false;
   const panel=$('versionDialog');
   if(!panel.open)panel.showModal();
   panel.setAttribute('aria-busy','true');
+  $('autoOptions').disabled=true;
   $('versionMessage').textContent=action?'변경 사항 적용 중…':check?'온라인 지원 정보 확인 중…':'설치 정보 확인 중…';
   try{
-    const v=action?await desktop.updateAction(action,versionInfo.offer?.sha256):await desktop.versions(check);
-    if(action && v)await loadAccount();
+    const v=action?await desktop.updateAction(action,value??versionInfo.offer?.sha256):await desktop.versions(check);
+    if(v&&(action==='restoreAccount'||action==='restoreDB'))await loadAccount();
     showVersions(v||versionInfo,v?message:'');
   }catch(e){$('versionMessage').textContent=friendly(e);$('versionMessage').classList.add('warn');}
-  finally{busyVersion=false;panel.removeAttribute('aria-busy');}
+  finally{busyVersion=false;panel.removeAttribute('aria-busy');$('autoOptions').disabled=false;}
+}
+async function automatic(trigger){
+  const progress=$('progress');
+  $('cancel').hidden=true;
+  progress.querySelector('h2').textContent='자동 업데이트';
+  $('step').textContent='게임 자료와 호환 수집기를 확인하고 있습니다.';
+  progress.showModal();
+  try{
+    const result=await desktop.automatic(trigger);
+    if(result?.summary)notify(result.summary);
+    return result;
+  }catch(e){
+    notify('자동 업데이트 실패 · 기존 설치본 유지 · '+friendly(e));
+    return null;
+  }finally{progress.close();}
 }
 async function approveVersion(){
-  const v=await desktop.versions(false);
+  const v=await automatic('beforeCollect')??await desktop.versions(false);
+  if(v.changedDB)await loadAccount(true);
   if(!v.requiresForce)return false;
   $('forceVersions').textContent=versionLabel(v);
-  $('forceReasons').textContent=v.warnings.join('\n');
+  $('forceReasons').textContent=[v.summary,...v.warnings].filter(Boolean).join('\n');
   $('forceOnce').disabled=!v.canTry;
   const d=$('forceDialog');
   d.returnValue='cancel';
@@ -906,6 +943,11 @@ if(desktop){
   $('versions').hidden=false;
   $('versions').onclick=()=>versions();
   $('onlineCheck').onclick=()=>versions(true);
+  $('saveSettings').onclick=()=>{
+    if(busyVersion||!versionInfo)return;
+    const settings=Object.fromEntries(Array.from($('autoOptions').elements,option=>[option.name,option.checked]));
+    versions(false,'자동 업데이트 설정을 저장했습니다.','settings',settings);
+  };
   $('closeVersions').onclick=()=>{if(!busyVersion)$('versionDialog').close();};
   $('versionDialog').oncancel=e=>{if(busyVersion)e.preventDefault();};
   $('updateDB').onclick=()=>{if(!busyVersion&&confirmChange()){$('versionDialog').close();sync();}};
@@ -916,8 +958,9 @@ if(desktop){
     ['restoreTool','rollback','이전 수집기로 복원할까요?'],['resetTool','reset','기본 수집기로 전환하고 외부 수집기 선택 기록을 초기화할까요?'],
     ['installTool','install','새 수집기를 설치할까요? 다음 계정 갱신부터 사용합니다.']
   ]) $(id).onclick=()=>{
-    if(!versionInfo||busyVersion||!confirmChange())return;
-    if(question&&!confirm(question+(action==='install'?'\n버전 '+versionInfo.offer.version+' · 편성 포함\nSHA-256 '+versionInfo.offer.sha256:'')))return;
+    if(!versionInfo||busyVersion)return;
+    if((action==='restoreAccount'||action==='restoreDB')&&!confirmChange())return;
+    if(question&&!confirm(question+(action==='install'?'\n버전 '+versionInfo.offer.version+(versionInfo.offer.experimental?' · 실험적':'')+'\nSHA-256 '+versionInfo.offer.sha256:'')))return;
     versions(false,'변경 완료',action);
   };
 }
@@ -1151,5 +1194,8 @@ function renderEditor(selected){
   }
   (warp?form:form.querySelector('.observations')).append(line);
 }
-try{await loadAccount(true);}catch(e){notify(friendly(e));}
+try{
+  if(desktop)await automatic('startup');
+  await loadAccount();
+}catch(e){notify(friendly(e));}
 </script></body></html>

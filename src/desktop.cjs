@@ -87,6 +87,11 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
       syncing=true;
       try { return await work(); } finally { syncing=false; }
     }
+    ipcMain.handle('hsr:automatic',(_,trigger)=>exclusive(async()=>{
+      if(trigger!=='startup' && trigger!=='beforeCollect') throw Error('지원하지 않는 확인 시점입니다.');
+      if(smokeMode) return null;
+      return updates.automatic(trigger);
+    }));
     ipcMain.handle('hsr:versions',(_,check)=>exclusive(()=>updates.status(check===true)));
     ipcMain.handle('hsr:update-action',(_,action,value)=>exclusive(async()=>{
       if(action==='folder'){
@@ -169,14 +174,18 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
         const {compatibility} = await import('./game-compatibility.mjs');
         const example = await updates.status();
         ipcMain.removeHandler('hsr:versions');
-        ipcMain.handle('hsr:versions',()=>({...example,installed:'4.8.0',db:'4.7.0',source:'모의 게임',
-          ...compatibility('4.8.0','4.7.0',example.current)}));
+        const mockCollector={...example.current,supportedGameVersions:['4.7']};
+        ipcMain.handle('hsr:versions',async()=>({...example,settings:(await updates.status()).settings,
+          installed:'4.8.0',db:'4.7.0',current:mockCollector,source:'모의 게임',
+          ...compatibility('4.8.0','4.7.0',mockCollector)}));
         const initial = await win.webContents.executeJavaScript(`(async () => {
           const api = window.hsrDesktop;
           const state = await api.getState();
           document.getElementById('versions').click();
           for(let i=0;i<100 && !document.getElementById('installedVersion').textContent;i++)
             await new Promise(resolve=>setTimeout(resolve,30));
+          document.getElementById('autoSettings').open=true;
+          await new Promise(resolve=>setTimeout(resolve,100));
           return {
             preload: !!api,
             emptyAccount: state.ready === false,
@@ -221,6 +230,18 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
 
           await waitFor(() => byId('versionDialog').open && byId('installedVersion').textContent.includes('4.8.0'));
           if(!byId('versionMessage').textContent.includes('지원 범위'))throw Error('호환성 경고 누락');
+          const startup=byId('autoSettings').querySelector('[name=startup]');
+          const wasEnabled=startup.checked;
+          startup.click();
+          byId('saveSettings').click();
+          await waitFor(()=>!byId('versionDialog').hasAttribute('aria-busy'));
+          const saved=await window.hsrDesktop.versions(false);
+          if(saved.settings.startup===wasEnabled)throw Error('자동 업데이트 설정 저장 실패');
+          startup.click();
+          byId('saveSettings').click();
+          await waitFor(()=>!byId('versionDialog').hasAttribute('aria-busy'));
+          if((await window.hsrDesktop.versions(false)).settings.startup!==wasEnabled)
+            throw Error('자동 업데이트 설정 복원 실패');
           byId('closeVersions').click();
           byId('showLog').click();
           await waitFor(() => byId('logDialog').open && byId('logBody').textContent.includes('기록된 갱신'));
@@ -435,7 +456,7 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
               saved: savedRequest?.keys?.length,
               firstKeys: savedRequest?.orderKeys?.slice(0, 4) }));
         }
-        console.log('Electron GUI smoke PASS: 독립 탭 검색/정렬, 필터/선택 유지, 유물/장신구 독립 부옵션, 55개 페이지 일괄 선택, 미리보기 및 파일 저장');
+        console.log('Electron GUI smoke PASS: 자동 업데이트 설정 저장 및 복원, 호환성 경고, 독립 탭 검색/정렬, 필터/선택 유지, 유물/장신구 독립 부옵션, 55개 페이지 일괄 선택, 미리보기 및 파일 저장');
         app.exit(0);
       } catch (error) {
         console.error(error);
