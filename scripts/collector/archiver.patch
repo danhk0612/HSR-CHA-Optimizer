@@ -1,0 +1,318 @@
+diff --git a/src/accounts.rs b/src/accounts.rs
+index 54fd48e..f08ba00 100644
+--- a/src/accounts.rs
++++ b/src/accounts.rs
+@@ -72,14 +72,13 @@ impl MultiAccountManager {
+             Some(old_conv_id) if old_conv_id == conv_id => {}
+             Some(old_conv_id) => {
+                 info!(
+-                    uid,
+                     old_conv = old_conv_id,
+                     new_conv = conv_id,
+                     "account reconnected, replacing old exporter"
+                 );
+                 self.exporters.remove(&old_conv_id);
+             }
+-            None => info!(uid, conv_id, "new account discovered"),
++            None => info!("new account discovered"),
+         }
+     }
+
+diff --git a/src/cli.rs b/src/cli.rs
+index 14fcab3..9a4540f 100644
+--- a/src/cli.rs
++++ b/src/cli.rs
+@@ -120,7 +120,7 @@ async fn capture(args: &Args, source: &SourceSpec) -> Option<Export> {
+         )
+     });
+
+-    let mut session = CaptureSession::new(manager, true);
++    let mut session = CaptureSession::new(manager.clone(), true);
+
+     'recv: loop {
+         let packet = select! {
+@@ -188,7 +188,26 @@ async fn capture(args: &Args, source: &SourceSpec) -> Option<Export> {
+         warps.finish().await;
+     }
+
+-    session.export().await
++    let mut base = session.export().await?;
++    if source.is_tap() && !streaming && session.is_initialized().await {
++        let ready = chrono::Utc::now().to_rfc3339();
++        let end = tokio::time::Instant::now() + Duration::from_secs(args.lineup_wait.min(60));
++        while !base.lineups.as_ref().is_some_and(|l| l["teams"].is_array() && l["presets"].is_array() && l["coverage"]["teams"] == "complete") {
++            if tokio::time::Instant::now() >= end { break; }
++            let Ok(Some(Ok(packet))) = tokio::time::timeout_at(end, packets.next()).await else { break };
++            for event in session.handle_packet(packet).await {
++                if let SessionEvent::Capture(captured) = event {
++                    if matches!(captured.event, reliquary_archiver::export::fribbels::CaptureEvent::LoggedIn) { return None; }
++                }
++            }
++            let guard = manager.lock().await;
++            let exporter = guard.latest_exporter()?;
++            if exporter.uid() != base.metadata.uid { return None; }
++            base.lineups = exporter.lineup_snapshot();
++        }
++        if let Some(l) = &mut base.lineups { l["baseReadyAt"] = ready.into(); }
++    }
++    Some(base)
+ }
+
+ /// Headless, what the warp service has to say goes to the log
+diff --git a/src/export/fribbels/exporter.rs b/src/export/fribbels/exporter.rs
+index 61d7402..ed450d3 100644
+--- a/src/export/fribbels/exporter.rs
++++ b/src/export/fribbels/exporter.rs
+@@ -9,6 +9,7 @@ use crate::export::fribbels::events::CaptureEvent;
+ use crate::export::fribbels::models::*;
+
+ pub struct OptimizerExporter {
++    lineups: super::lineups::Lineups,
+     pub(super) database: &'static Database,
+
+     // State fields
+@@ -36,9 +37,30 @@ impl Default for OptimizerExporter {
+ }
+
+ impl OptimizerExporter {
++    pub fn lineup_snapshot(&self) -> Option<serde_json::Value> {
++        let mut snapshot = self.lineups.snapshot()?;
++        for kind in ["teams", "presets"] {
++            for team in snapshot[kind].as_array_mut().into_iter().flatten() {
++                for member in team["members"].as_array_mut().into_iter().flatten() {
++                    if member["avatarType"] != 3 {continue}
++                    let Some(id) = member["characterId"].as_str().and_then(|s| s.parse::<u32>().ok()) else {continue};
++                    if let Some(base) = self.multipath_base_avatars.get(&id) {
++                        let path = base.cur_multi_path_avatar_type;
++                        if path != 0 && path != id {
++                            member["baseId"] = id.into();
++                            member["characterId"] = path.to_string().into();
++                        }
++                    }
++                }
++            }
++        }
++        Some(snapshot)
++    }
++
+     pub fn new() -> OptimizerExporter {
+         OptimizerExporter {
+             database: get_database(),
++            lineups: Default::default(),
+
+             // Initialize state fields
+             initialized: false,
+@@ -100,6 +122,7 @@ impl OptimizerExporter {
+
+     fn reset(&mut self) {
+         self.initialized = false;
++        self.lineups = Default::default();
+         self.uid = None;
+         self.trailblazer = None;
+         self.banners.clear();
+@@ -146,6 +169,7 @@ impl OptimizerExporter {
+     pub fn read_command(&mut self, command: GameCommand) -> Vec<CaptureEvent> {
+         let mut events = Vec::new();
+
++        self.lineups.read(&command);
+         match command.command_id {
+             command_id::PlayerGetTokenScRsp => {
+                 info!("detected new login attempt, resetting state");
+@@ -267,8 +291,9 @@ impl OptimizerExporter {
+         }
+
+         let export = Export {
++            lineups: self.lineup_snapshot(),
+             source: "reliquary_archiver",
+-            build: env!("CARGO_PKG_VERSION"),
++            build: concat!(env!("CARGO_PKG_VERSION"), "-lineups.1"),
+             version: 4,
+             metadata: Metadata {
+                 uid: self.uid,
+diff --git a/src/export/fribbels/lineups.rs b/src/export/fribbels/lineups.rs
+new file mode 100644
+index 0000000..8a56b1f
+--- /dev/null
++++ b/src/export/fribbels/lineups.rs
+@@ -0,0 +1,142 @@
++#![allow(non_snake_case)]
++mod AvatarType;
++mod ExtraLineupType;
++mod GetAllLineupDataScRsp;
++mod GetCurLineupDataScRsp;
++mod LineupAvatar;
++mod LineupInfo;
++mod SpBarInfo;
++mod SyncAllPresetLineupNotify;
++
++use reliquary::network::command::{GameCommand, command_id};
++use serde_json::{Value, json};
++
++fn ordinary(row: &LineupInfo::LineupInfo) -> bool {
++    !(row.index == 1000 && row.avatar_list.is_empty() && row.name.is_empty()) && row.extra_lineup_type.value() == 0 && !row.is_virtual && row.game_story_line_id == 0
++}
++
++fn team(row: &LineupInfo::LineupInfo) -> Value {
++    let members: Vec<_> = row
++        .avatar_list
++        .iter()
++        .map(|a| {
++            let status = match a.avatar_type.value() {
++                1 | 4 | 9 => "guest",
++                3 | 8 => "owned",
++                _ => "unresolved",
++            };
++            json!({"slot":a.slot,"avatarType":a.avatar_type.value(),"characterId":a.id.to_string(),"status":status})
++        })
++        .collect();
++    let leader = (!members.is_empty()).then_some(row.leader_slot);
++    json!({"index":row.index,"name":row.name,"members":members,"leaderSlot":leader})
++}
++
++#[derive(Default)]
++pub(super) struct Lineups {
++    teams: Option<Vec<Value>>,
++    active: Option<u32>,
++    current: Option<Option<Value>>,
++    presets: Option<Vec<Value>>,
++    seen: serde_json::Map<String, Value>,
++}
++
++impl Lineups {
++    pub fn read(&mut self, cmd: &GameCommand) {
++        let kind = match cmd.command_id {
++            command_id::GetAllLineupDataScRsp => {
++                let Ok(msg) = cmd.parse_proto::<GetAllLineupDataScRsp::GetAllLineupDataScRsp>() else {
++                    return;
++                };
++                if msg.retcode != 0 {
++                    return;
++                }
++                self.active = Some(msg.cur_index);
++                self.teams = Some(msg.lineup_list.iter().filter(|r| ordinary(r)).map(team).collect());
++                "teams"
++            }
++            command_id::GetCurLineupDataScRsp => {
++                let Ok(msg) = cmd.parse_proto::<GetCurLineupDataScRsp::GetCurLineupDataScRsp>() else {
++                    return;
++                };
++                if msg.retcode != 0 {
++                    return;
++                }
++                self.current = Some(msg.lineup.as_ref().filter(|r| ordinary(r)).map(team));
++                "current"
++            }
++            command_id::SyncAllPresetLineupNotify => {
++                let Ok(msg) = cmd.parse_proto::<SyncAllPresetLineupNotify::SyncAllPresetLineupNotify>() else {
++                    return;
++                };
++                self.presets = Some(msg.lineup_list.iter().map(team).collect());
++                "presets"
++            }
++            _ => return,
++        };
++        self.seen.insert(kind.into(), json!(chrono::Utc::now().to_rfc3339()));
++    }
++
++    pub fn snapshot(&self) -> Option<Value> {
++        if self.seen.is_empty() {
++            return None;
++        }
++        let mut teams = self.teams.clone();
++        let mut active = self.active;
++        if let Some(current) = &self.current {
++            let index = current.as_ref().and_then(|c| c["index"].as_u64()).map(|n| n as u32);
++            if teams.is_none() {
++                teams = current.clone().map(|c| vec![c]);
++                active = index;
++            } else if index != active {
++                active = None;
++            }
++        }
++        let scope = if self.teams.is_some() {
++            "complete"
++        } else if teams.is_some() {
++            "partial"
++        } else {
++            "unknown"
++        };
++        Some(json!({"activeIndex":active,"teams":teams,"presets":self.presets,
++            "coverage":{"teams":scope,"presets":if self.presets.is_some() {"complete"} else {"unknown"}},
++            "capturedAt":self.seen.values().filter_map(Value::as_str).max(), "observedAt":self.seen}))
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use protobuf::Message;
++    #[test]
++    fn sparse_slots_and_separate_presets() {
++        let mut row = LineupInfo::LineupInfo::new();
++        row.name = "sample".into();
++        row.leader_slot = 2;
++        let mut member = LineupAvatar::LineupAvatar::new();
++        member.slot = 2;
++        member.id = 1001;
++        member.avatar_type = protobuf::EnumOrUnknown::from_i32(3);
++        row.avatar_list.push(member);
++        let mut msg = GetAllLineupDataScRsp::GetAllLineupDataScRsp::new();
++        msg.lineup_list.push(row);
++        let mut state = Lineups::default();
++        let mut cmd = GameCommand {
++            command_id: command_id::GetAllLineupDataScRsp,
++            header_len: 0,
++            data_len: 0,
++            proto_header: vec![],
++            proto_data: msg.write_to_bytes().unwrap(),
++        };
++        state.read(&cmd);
++        let out = state.snapshot().unwrap();
++        assert_eq!(out["activeIndex"], 0);
++        assert_eq!(out["teams"][0]["members"][0]["slot"], 2);
++        assert!(out["presets"].is_null());
++        cmd.command_id = command_id::SyncAllPresetLineupNotify;
++        cmd.proto_data.clear();
++        state.read(&cmd);
++        assert_eq!(state.snapshot().unwrap()["presets"], json!([]));
++    }
++}
+diff --git a/src/export/fribbels/mod.rs b/src/export/fribbels/mod.rs
+index 5eecf27..b6e55be 100644
+--- a/src/export/fribbels/mod.rs
++++ b/src/export/fribbels/mod.rs
+@@ -8,6 +8,7 @@ mod converters;
+ mod events;
+ mod exporter;
+ mod handlers;
++mod lineups;
+ mod models;
+ #[cfg(test)]
+ mod tests;
+diff --git a/src/export/fribbels/models.rs b/src/export/fribbels/models.rs
+index 3df3da8..b236dde 100644
+--- a/src/export/fribbels/models.rs
++++ b/src/export/fribbels/models.rs
+@@ -5,6 +5,8 @@ use serde_with::{DisplayFromStr, serde_as};
+
+ #[derive(Serialize, Deserialize, Debug, Clone)]
+ pub struct Export {
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub lineups: Option<serde_json::Value>,
+     pub source: &'static str,
+     pub build: &'static str,
+     pub version: u32,
+diff --git a/src/main.rs b/src/main.rs
+index db0cd73..2fc1467 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -53,6 +53,9 @@ struct Args {
+     #[arg(long, default_value_t = 120)]
+     timeout: u64,
+
++    #[arg(long, default_value_t = 12)]
++    lineup_wait: u64,
++
+     /// Host a websocket server to stream relic/lc updates in real-time.
+     /// This also disables the timeout
+     #[cfg(feature = "stream")]

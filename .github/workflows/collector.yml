@@ -1,0 +1,59 @@
+name: Collector updates
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        description: Publish after verification
+        default: false
+  schedule:
+    - cron: '21 */6 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: collector-publish
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && github.repository == 'danhk0612/HSR-CHA-Optimizer'
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.info.outputs.build }}
+      version: ${{ steps.info.outputs.version }}
+      game: ${{ steps.info.outputs.game }}
+      tag: ${{ steps.info.outputs.tag }}
+      sha: ${{ steps.info.outputs.sha }}
+      lib: ${{ steps.info.outputs.lib }}
+      libtag: ${{ steps.info.outputs.libtag }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - id: info
+        run: node scripts/collector/check.mjs
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'yes'
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: Build and test isolated candidate
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
+          SHA: ${{ needs.check.outputs.sha }}
+          LIB: ${{ needs.check.outputs.lib }}
+          LIBTAG: ${{ needs.check.outputs.libtag }}
+        run: node scripts/collector/build.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: collector
+          path: |
+            candidate/lineups.exe
+            candidate/LICENSE
+          if-no-files-found: error
+          retention-days: 7
