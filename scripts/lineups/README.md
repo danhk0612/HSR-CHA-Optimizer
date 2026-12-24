@@ -25,7 +25,7 @@ npm run verify:local-win
 - [Reliquary Archiver v0.20.0](https://github.com/IceDynamix/reliquary-archiver/tree/453e6f66e0e1486b77b2e24232a95bfc54b93904)
 - [Reliquary v25.0.0](https://github.com/IceDynamix/reliquary/tree/ba9319be47e406ef5bf52c6b7b04b859c65a8026)
 
-두 원본은 MIT이며 저작권 고지는 LICENSE에 있습니다. CLI 전용 pktmon 빌드와 테스트 후 lineup-runtime에 실행 파일, 해시, 라이선스가 생성됩니다. 앱은 이를 패키지에 포함하고 실행 전 SHA-256을 검사합니다. 원본 빌드가 온라인 게임 자료를 참조하므로 재빌드 시 해시가 달라질 수 있습니다. 이 폴더가 없는 소스 빌드는 기존 공식 수집기 경로를 사용하며 편성을 수집하지 않습니다. Windows 배포 워크플로는 수집기를 빌드하고 패키지의 해시와 라이선스를 검사합니다.
+두 원본은 MIT이며 저작권 고지는 LICENSE에 있습니다. CLI 전용 pktmon 빌드와 테스트 후 lineup-runtime에 실행 파일, 해시, 라이선스가 생성됩니다. 앱은 이를 패키지에 포함하고 실행 전 SHA-256을 검사합니다. 원본 빌드가 온라인 게임 자료를 참조하므로 재빌드 시 해시가 달라질 수 있습니다. 이 폴더가 없는 소스 빌드는 기존 공식 수집기 경로를 사용하며 편성을 수집하지 않습니다. Windows 앱 빌드는 기존 4.7 배포본 해시를 검증하고 복원용으로 포함합니다. 4.8부터는 [독립 업데이트 절차](../collector/README.md)를 사용합니다.
 
 ## 실계정 검증 범위
 

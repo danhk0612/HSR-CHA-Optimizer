@@ -1,13 +1,14 @@
-# Windows 사용 설명서 · 0.4.0
+# Windows 사용 설명서 · 0.4.1
 
-[다운로드](https://github.com/danhk0612/HSR-CHA-Optimizer/releases/tag/v0.4.0) · [계정 수집](#start) · [워프 기록](#warp) · [필터와 저장](#export) · [능력치](#stats) · [백업과 복구](#privacy) · [문제 해결](#help)
+[다운로드](https://github.com/danhk0612/HSR-CHA-Optimizer/releases/tag/v0.4.1) · [계정 수집](#start) · [워프 기록](#warp) · [필터와 저장](#export) · [능력치](#stats) · [백업과 복구](#privacy) · [문제 해결](#help)
 
 ### 버전 확인 및 복원
 
 - 기존 앱을 종료하고 새 실행 파일을 여세요. **버전과 복원**에서 설치 게임, 게임 자료 DB, 수집기 지원 범위를 비교합니다. 게임이 감지되지 않으면 **게임 폴더 지정**으로 StarRail.exe와 config.ini가 있는 폴더를 선택하세요.
 - **온라인 확인**은 호환성 정보를 조회합니다. **게임 자료 갱신**은 게임 DB를 갱신하고 보유 자료의 이름을 다시 확인합니다. 탭별 **필터 → DB 등록 상태 → 미등록만**으로 이름이 없는 항목을 찾을 수 있습니다.
-- 내장 수집기는 4.7.x용이며 게임 4.8 자동 수집은 지원하지 않습니다. **이번만 강제 갱신**은 버전 경고를 확인한 뒤 한 번 시도합니다. 자료가 생성되지 않으면 기존 계정은 유지됩니다.
-- 호환 목록에 등록된 편성 수집기는 앱에서 버전과 해시를 확인한 뒤 별도로 설치할 수 있습니다. 첫 등록 파일은 내장판과 동일합니다. 수집기 자체를 직접 실행할 필요는 없습니다.
+- **버전과 복원 → 자동 업데이트 설정**에서 실행 시 확인, 계정 갱신 전 확인, DB 자동 갱신, 수집기 자동 설치를 개별 설정하고 저장하세요. 초기에는 네 옵션이 모두 켜집니다. 실험적 수집기는 기본적으로 제외합니다.
+- 게임 4.8.x에서 0.21.0-lineups.1이 설치되었는지 확인하세요. 기본 내장판은 4.7.x용입니다. 온라인 DB가 4.7이면 4.8용 수집기를 설치해도 DB 버전 경고가 표시됩니다. **이번만 강제 갱신**은 버전 경고를 확인한 뒤 한 번 시도합니다. 자료가 생성되지 않으면 기존 계정은 유지됩니다.
+- 호환 목록에 등록된 편성 수집기는 앱에서 버전과 해시를 확인한 뒤 별도로 설치할 수 있습니다. 복원하면 해당 항목의 자동 적용이 꺼집니다. 자동 적용을 다시 사용하려면 설정에서 켜세요. 수집기 자체를 직접 실행할 필요는 없습니다.
 - **백업 및 부분 수집 검토**에서 이전 DB와 계정 백업을 각각 복원합니다. 최근 백업과 격리 자료는 한 건씩 보관합니다. 백업과 격리 자료도 계정 정보이므로 외부에 공유하지 마세요.
 - 실패 시 **더보기 → 최근 수집 로그**를 확인하세요. Windows 패킷 모니터 상태는 시스템 전체 기준입니다.
 
@@ -16,7 +17,7 @@
 <a id="start"></a>
 ## 1. 처음 실행하고 보유 목록 가져오기
 
-릴리스 페이지의 **Assets**에서 `HSR-CHA-Optimizer-0.4.0-portable.exe`를 받아 Windows x64 PC에서 실행합니다. 소스 코드 ZIP이나 별도의 Node.js 설치는 필요 없습니다. 처음 실행할 때 한국어 게임 자료를 받을 때까지 기다리세요.
+릴리스 페이지의 **Assets**에서 `HSR-CHA-Optimizer-0.4.1-portable.exe`를 받아 Windows x64 PC에서 실행합니다. 소스 코드 ZIP이나 별도의 Node.js 설치는 필요 없습니다. 처음 실행할 때 한국어 게임 자료를 받을 때까지 기다리세요.
 
 ![계정 자료가 없을 때 표시되는 첫 실행 안내와 갱신 버튼](images/first.png)
 
@@ -134,6 +135,6 @@ node scripts/lineups/build.mjs
 npm run verify:win
 ```
 
-`verify:win`은 단위 테스트, Portable 빌드, 패키지 GUI 검사를 실행합니다. 결과물은 `dist/HSR-CHA-Optimizer-0.4.0-portable.exe`입니다. 로컬 계정 자료와 게임 자료가 준비된 환경에서는 `npm run verify:local-win`으로 실계정 출력도 대조할 수 있습니다. 개발용 앱은 `npm run desktop`으로 실행하며 작업 폴더의 `.local-data`를 사용합니다.
+`verify:win`은 단위 테스트, Portable 빌드, 패키지 GUI 검사를 실행합니다. 결과물은 `dist/HSR-CHA-Optimizer-0.4.1-portable.exe`입니다. 로컬 계정 자료와 게임 자료가 준비된 환경에서는 `npm run verify:local-win`으로 실계정 출력도 대조할 수 있습니다. 개발용 앱은 `npm run desktop`으로 실행하며 작업 폴더의 `.local-data`를 사용합니다.
 
 간결 JSON v2는 캐릭터별 `calculatedStats`, 상세 JSON은 `supplemental.calculatedStats`에 계산값을 저장합니다. 간결 JSON에서 자동 워프 기록은 `resources.warpHistory`, 수동 기록은 `resources.manualWarpPity`에 있습니다. 이력 열 순서는 `recordColumns`, 아이템 정보는 `items`에서 확인합니다.

@@ -2,11 +2,11 @@
 
 붕괴: 스타레일에서 보유한 캐릭터, 광추, 유물, 게임 내 파티 편성, 재화와 워프 기록을 **외부 AI에 첨부할 파일 하나**로 정리하는 Windows 도구입니다. 원하는 자료만 골라 저장하고, 평소 사용하는 AI에 파일과 질문을 직접 전달하세요. 앱은 AI를 호출하거나 장비를 평가하거나 파티를 추천하지 않습니다.
 
-**[Windows x64 실행 파일 다운로드](https://github.com/danhk0612/HSR-CHA-Optimizer/releases/download/v0.4.0/HSR-CHA-Optimizer-0.4.0-portable.exe)** · [그림으로 보는 사용법](docs/WINDOWS_EXE.md) · [0.4.0 변경 사항](docs/RELEASE_NOTES_0.4.0.md)
+**[Windows x64 실행 파일 다운로드](https://github.com/danhk0612/HSR-CHA-Optimizer/releases/download/v0.4.1/HSR-CHA-Optimizer-0.4.1-portable.exe)** · [그림으로 보는 사용법](docs/WINDOWS_EXE.md) · [0.4.1 변경 사항](docs/RELEASE_NOTES_0.4.1.md)
 
 ![가상 계정에서 5성 캐릭터 9명만 포함하도록 설정한 내보내기 화면](docs/images/export.png)
 
-> **게임 호환성** · 내장 수집기는 게임 4.7.x용입니다. 게임 4.8 자동 수집은 지원하지 않습니다. 앱의 **버전과 복원 → 온라인 확인**에서 호환 수집기 등록 여부를 확인하세요.
+> **게임 호환성** · 실행 시와 계정 갱신 전에 게임 자료 및 검증된 수집기 업데이트를 확인합니다. 4.8.x용 수집기 설치 여부는 **버전과 복원**에서 확인하세요. 기본 내장판은 4.7.x용이며 오프라인에서는 기존 설치본을 유지합니다.
 
 ## 처음 파일을 만들 때
 
@@ -44,7 +44,7 @@
 
 - 자동 수집에는 외부 도구가 사용됩니다. 게임 접속 통신을 읽는 과정에서 관리자 권한이 필요할 수 있습니다. [수집 방식과 파일 가져오기](docs/WINDOWS_EXE.md#privacy)를 먼저 확인하세요.
 - 계정 자료와 설정은 이 PC의 Windows 사용자 폴더에 남습니다. AI에 공유하기 전에 파티 이름, 개인 조건과 자유 입력 내용을 확인하세요. 수집 원본과 워프 조회 링크는 공유하지 마세요.
-- 게임 4.7 기준으로 검증했습니다. 비전투 능력치는 계산값이며 픽업 확정 여부는 추정입니다. [수치 해석과 문제 해결](docs/WINDOWS_EXE.md#help)을 참고하세요.
+- 기존 실계정 검증은 게임 4.7 기준입니다. 4.8 수집기의 자동 테스트 범위는 릴리스 노트를 확인하세요. 비전투 능력치는 계산값이며 픽업 확정 여부는 추정입니다. [수치 해석과 문제 해결](docs/WINDOWS_EXE.md#help)을 참고하세요.
 
 [데이터 출처](docs/DATA_SOURCES.md) · [빌드 및 테스트](docs/WINDOWS_EXE.md#build) · [개발 기록](PLAN.md) · [문제 신고](https://github.com/danhk0612/HSR-CHA-Optimizer/issues)
 

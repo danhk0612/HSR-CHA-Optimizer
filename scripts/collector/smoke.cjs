@@ -1,0 +1,32 @@
+// Only run this opt-in test on an isolated Windows runner.
+const {app,safeStorage}=require('electron');
+const {mkdtempSync,writeFileSync}=require('node:fs');
+const {join}=require('node:path');
+const {tmpdir}=require('node:os');
+const {execFileSync}=require('node:child_process');
+const assert=require('node:assert/strict');
+const root=mkdtempSync(join(tmpdir(),'optimizer-check-'));
+app.setPath('userData',root);
+app.whenReady().then(async()=>{
+  const game=process.env.TEST_GAME;
+  assert.match(game,/^\d+\.\d+$/);
+  const {chooseGame}=await import('../../src/game-compatibility.mjs');
+  const {updateService}=await import('../../src/update-service.mjs');
+  const create=()=>updateService(root,safeStorage);
+  writeFileSync(join(root,'StarRail.exe'),'');
+  writeFileSync(join(root,'config.ini'),'game_version='+game+'.0\n');
+  await chooseGame(root,root);
+  const svc=create();
+  const first=await svc.automatic('startup');
+  assert.ok(first.changedTool,first.note);
+  const next=create();
+  const active=(await next.options(false)).active;
+  assert.ok(active.supportedGameVersions.includes(game));
+  const help=execFileSync(active.path,['--help'],{encoding:'utf8',timeout:10000});
+  assert.match(help,/--lineup-wait/);
+  assert.equal((await next.automatic('beforeCollect')).changedTool,false);
+  await next.change('rollback');
+  assert.equal((await create().options(false)).active,null);
+  console.log('Verified update, CLI, restart and rollback',game,active.version,active.sha256);
+  app.exit(0);
+}).catch(e=>{console.error(e.message);app.exit(1);});
