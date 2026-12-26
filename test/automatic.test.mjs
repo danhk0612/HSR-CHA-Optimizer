@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { gameSource, gameTables } from './game-fixture.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -26,9 +27,9 @@ async function fixture(t) {
     if(input.offline) throw Error('fetch failed');
     if(url.includes('StarRailRes/')){
       if(input.brokenDB && url.endsWith('/items.json')) throw Error('offline');
-      const data=url.endsWith('/info.json')?{version:input.db,timestamp:input.timestamp,folder:'index_min'}:
-        {item:{name:input.db+'-'+input.timestamp}};
-      return {ok:true,text:async()=>JSON.stringify(data)};
+      const data=gameTables();
+      data.items[1]={id:'1',name:input.db+'-'+input.timestamp};
+      return gameSource(input.db,{timestamp:input.timestamp,data})(url);
     }
     if(url.startsWith('https://api.github.com/')) return {ok:true,json:async()=>url.includes('updates/collectors.json')?[head]:[]};
     if(url.startsWith('https://raw.githubusercontent.com/')) return {ok:true,json:async()=>({schemaVersion:1,collectors:[input.record]})};

@@ -35,11 +35,10 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     // Development reuses existing local CLI files; packaged EXE uses private user storage.
     const userRoot = realAccountSmoke ? accountRoot : (smokeRoot ?? accountRoot);
-    const [{ getDesktopState, getInventoryCatalog, exportSelectedInventory, saveAccountAnalysisPreferences }, { importAccountArchive }, { syncGameData }] =
+    const [{ getDesktopState, getInventoryCatalog, exportSelectedInventory, saveAccountAnalysisPreferences }, { importAccountArchive }] =
       await Promise.all([
         import('./desktop-service.mjs'),
         import('./account-import.mjs'),
-        import('./sync-core.mjs'),
       ]);
 
     const win = new BrowserWindow({
@@ -53,6 +52,7 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
       autoHideMenuBar: true,
       webPreferences: {
         preload: join(__dirname, 'desktop-preload.cjs'),
+        backgroundThrottling: !(smokeTest && suppliedSmokeDir),
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
@@ -81,7 +81,9 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
       } finally { capture = null; }
     }
     const {updateService}=await import('./update-service.mjs');
-    const updates=updateService(userRoot,safeStorage,smokeMode);
+    const updates=updateService(userRoot,safeStorage,smokeMode,fetch,progress=>{
+      if(!win.isDestroyed())win.webContents.send('hsr:sync-progress',progress);
+    });
     async function exclusive(work){
       if(capture || syncing) throw Error('이미 갱신 중입니다.');
       syncing=true;
@@ -140,18 +142,10 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
       if (choice.canceled || !choice.filePaths.length) return null;
       return importAccountArchive(choice.filePaths[0], userRoot);
     }));
-    ipcMain.handle('hsr:sync', async (event) => {
-      if (syncing || capture) throw new Error('동기화가 이미 진행 중입니다.');
-      syncing = true;
-      try {
-        const data = await syncGameData(userRoot, (progress) => {
-          if (!event.sender.isDestroyed()) event.sender.send('hsr:sync-progress', progress);
-        });
-        return { version: data.version, syncedAt: data.syncedAt };
-      } finally {
-        syncing = false;
-      }
-    });
+    ipcMain.handle('hsr:sync', () => exclusive(async()=>{
+      const data=await updates.syncGame();
+      return {version:data.version, syncedAt:data.syncedAt, notice:data.notice, status:data.changes.status};
+    }));
     await win.loadFile(join(__dirname, '..', 'public', 'index.html'));
     if (realAccountSmoke) {
       try {
@@ -177,6 +171,7 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
         const mockCollector={...example.current,supportedGameVersions:['4.7']};
         ipcMain.handle('hsr:versions',async()=>({...example,settings:(await updates.status()).settings,
           installed:'4.8.0',db:'4.7.0',current:mockCollector,source:'모의 게임',
+          dbSource:{provider:'StarRailRes',primary:'4.7.0'},
           ...compatibility('4.8.0','4.7.0',mockCollector)}));
         const initial = await win.webContents.executeJavaScript(`(async () => {
           const api = window.hsrDesktop;
@@ -189,6 +184,7 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
           return {
             preload: !!api,
             emptyAccount: state.ready === false,
+            source: document.getElementById('dbSource').textContent==='StarRailRes',
             groups: document.querySelectorAll('#purpose option').length === 8,
             warps: typeof api.collectWarps === 'function' && !!document.getElementById('warpRefresh'),
             import: !!document.getElementById('importArchive'),
@@ -200,10 +196,14 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
           throw new Error('빈 계정 Electron 화면 검증 실패: ' + JSON.stringify(initial));
         }
 
-        if(suppliedSmokeDir){
+        async function captureSmoke(name){
+          if(!suppliedSmokeDir)return;
+          await win.webContents.executeJavaScript(
+            'new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))');
           const image=await win.webContents.capturePage();
-          await writeFile(join(smokeRoot,'versions.png'),image.toPNG());
+          await writeFile(join(smokeRoot,name+'.png'),image.toPNG());
         }
+        await captureSmoke('versions');
         // Exercise the progress and error dialogs without starting a collector.
         ipcMain.removeHandler('hsr:collect');
         ipcMain.handle('hsr:collect', (_,force) => refresh(async (_, progress, signal) => {
@@ -262,6 +262,50 @@ if (!smokeMode && !app.requestSingleInstanceLock()) {
           byId('collectionError').querySelector('form button').click();
           if (byId('collectionError').open || byId('progress').open) throw Error('오류 창 닫기 실패');
         })()`);
+
+        // Verify the new source label, manual update and failed cross-check without network access.
+        ipcMain.removeHandler('hsr:versions');
+        ipcMain.removeHandler('hsr:sync');
+        const matched={...example,installed:'4.8.0',source:'모의 게임',db:'4.8.0',online:'4.8.0',
+          current:{...mockCollector,version:'0.21.0-lineups.1',supportedGameVersions:['4.8']},
+          previousDB:'4.7.0',warnings:[],note:'모의 수집기 · 4.8.x 지원',
+          dbSource:{provider:'TurnBasedGameData',primary:'4.7.0',verified:'4.8.0',excludedSets:['135']}};
+        ipcMain.removeHandler('hsr:state');
+        ipcMain.handle('hsr:state',()=>({ready:false,gameReady:true,accountReady:false,version:matched.db,
+          gameChanges:{tables:[{filename:'characters.json',status:'baseline',currentCount:101}]}}));
+        ipcMain.handle('hsr:versions',(_,check)=>{
+          if(check)throw Error('저장 후 온라인 중복 조회');
+          return matched;
+        });
+        ipcMain.handle('hsr:sync',()=>{
+          if(matched.dbNotice)throw Error(matched.dbNotice);
+          return {version:matched.db,status:'changed'};
+        });
+        const inspectUpdate=`(async()=>{
+          const el=id=>document.getElementById(id);
+          const panel=el('versionDialog');
+          el('autoSettings').open=false;
+          if(!panel.open){
+            el('versions').click();
+            for(let i=0;i<200&&panel.hasAttribute('aria-busy');i++)await new Promise(r=>setTimeout(r,20));
+          }
+          el('updateDB').click();
+          for(let i=0;i<200&&(!panel.open||panel.hasAttribute('aria-busy'));i++)
+            await new Promise(r=>setTimeout(r,20));
+          if(!panel.open||!el('dbSource').textContent.includes('Enka 4.8.0')||
+             !el('dbSummary').textContent.includes('135')||!el('dbSummary').textContent.includes('캐릭터 101개')||
+             !el('dbSummary').closest('details').open)
+            throw Error('게임 자료 출처 또는 제외 항목 표시 실패');
+          return {message:el('versionMessage').textContent,warn:el('versionMessage').classList.contains('warn')};
+        })()`;
+        const success=await win.webContents.executeJavaScript(inspectUpdate);
+        if(success.warn||!success.message.includes('갱신 완료'))throw Error('게임 DB 갱신 상태 표시 실패');
+        await captureSmoke('multi-source');
+        matched.dbNotice='게임 DB 갱신 실패 · Enka 대조 실패';
+        const failure=await win.webContents.executeJavaScript(inspectUpdate);
+        if(!failure.warn||!failure.message.includes('Enka 대조 실패'))throw Error('게임 DB 검증 경고 누락');
+        await captureSmoke('multi-source-warning');
+        await win.webContents.executeJavaScript("document.getElementById('closeVersions').click()");
 
         // Step 2: a disposable IPC fixture exercises the real rendered controls
         // without downloading data or reading/writing the user's actual account.

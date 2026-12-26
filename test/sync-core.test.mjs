@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { gameSource, gameTables } from './game-fixture.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -16,13 +17,7 @@ const rawFiles = [
 ];
 
 function source(rejectFile = '') {
-  return async url => {
-    if (rejectFile && url.endsWith('/' + rejectFile)) return { ok: false, status: 404 };
-    const data = url.endsWith('/info.json')
-      ? { version: '4.7.0', folder: 'index_min', timestamp: 12345678 }
-      : { sample: { id: 'sample' } };
-    return { ok: true, status: 200, text: async () => JSON.stringify(data) };
-  };
+  return gameSource('4.7.0',{timestamp:12345678,rejectFile});
 }
 
 test('shared game sync downloads 20 indexed tables and stores manifest for desktop', async () => {
@@ -67,14 +62,10 @@ test('same-version resync records source changes and failed update preserves the
   try {
     let pass = 1;
     const sourceWithChanges = async url => {
-      if (pass === 3 && url.endsWith('/relics.json')) return { ok: false, status: 404 };
-      const data = url.endsWith('/info.json')
-        ? { version: '4.7.0', folder: 'index_min', timestamp: pass }
-        : url.endsWith('/items.json')
-          ? pass === 1 ? { '100': { name: '기존 재료' } }
-            : { '100': { name: '수정 재료' }, '200': { name: '신규 재료' } }
-          : { sample: { id: 'sample' } };
-      return { ok: true, status: 200, text: async () => JSON.stringify(data) };
+      const data=gameTables();
+      data.items[100]={id:'100',name:pass===1?'기존 재료':'수정 재료'};
+      if(pass!==1)data.items[200]={id:'200',name:'신규 재료'};
+      return gameSource('4.7.0',{timestamp:pass,data,rejectFile:pass===3?'relics.json':''})(url);
     };
     const first = await syncGameData(root, () => {}, sourceWithChanges);
     assert.equal(first.changes.status, 'initial');

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { gameSource, gameTables } from './game-fixture.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, readdir, rm, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -26,8 +27,7 @@ const signal=new AbortController().signal;
 async function setup(t){
   const root=await mkdtemp(join(tmpdir(),'워프 기록 '));
   t.after(()=>rm(root,{recursive:true,force:true,maxRetries:3}));
-  await syncGameData(root,()=>{},async url=>({ok:true,text:async()=>url.endsWith('info.json')?
-    '{"version":"4.7.0","folder":"index_min"}':JSON.stringify(tables[url.split('/').pop().split('.')[0]]??{})}));
+  await syncGameData(root,()=>{},gameSource('4.7.0', {data:gameTables(tables)}));
   const path=join(root,'scan.json');
   await writeFile(path,JSON.stringify(scanner));
   await importAccountArchive(path,root);

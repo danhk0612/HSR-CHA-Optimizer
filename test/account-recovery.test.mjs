@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { gameSource } from './game-fixture.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -10,8 +11,7 @@ import { syncGameData } from '../src/sync-core.mjs';
 async function setup(t) {
   const root=await mkdtemp(join(tmpdir(),'hsr-recovery-'));
   t.after(()=>rm(root,{recursive:true,force:true,maxRetries:3}));
-  await syncGameData(root,()=>{},async url=>({ok:true,text:async()=>url.endsWith('info.json')?
-    '{"version":"4.8.0","folder":"index_min"}':'{}'}));
+  await syncGameData(root,()=>{},gameSource('4.8.0'));
   const save=async (patch,options={automatic:true})=>{
     const file=join(root,'fixture.json');
     await writeFile(file,JSON.stringify({source:'reliquary_archiver',version:4,build:'0.20.0',

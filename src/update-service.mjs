@@ -1,7 +1,8 @@
 import { readFile, mkdir, writeFile, rename, rm } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { onlineVersion, previousGameVersion, restoreGameData, syncIfNewer } from './sync-core.mjs';
+import { currentGameManifest, gameDataFailure, previousGameVersion, restoreGameData, syncGameData, syncIfNewer } from './sync-core.mjs';
+import { discoverGameSources } from './game-sources.mjs';
 import { chooseGame, detectGame, compatibility } from './game-compatibility.mjs';
 import { getAccountRecovery, restoreAccountBackup } from './account-recovery.mjs';
 import { collectorManager, bundled, supports } from './collector-updates.mjs';
@@ -14,11 +15,11 @@ function validateSettings(value){
   return value;
 }
 
-export function updateService(root,vault,smoke=false,request=fetch) {
+export function updateService(root,vault,smoke=false,request=fetch,onProgress=()=>{}) {
   const manager=collectorManager(root,vault,request);
   const base=join(root,'.local-data');
   const config=join(base,'update-settings.json');
-  let online=null, note='온라인 확인 전';
+  let online=null, dbNotice='', note='온라인 확인 전';
 
   async function readSettings(){
     try { return validateSettings(JSON.parse(await readFile(config,'utf8'))); }
@@ -52,27 +53,36 @@ export function updateService(root,vault,smoke=false,request=fetch) {
   async function status(check=false,trigger=null){
     const [game,local,recovery,backup,settings]=await Promise.all([
       smoke?{installed:null,source:'모의 검사'}:detectGame(root),
-      readFile(join(base,'game','current.json'),'utf8').then(text=>JSON.parse(text).version).catch(()=>null),
+      currentGameManifest(root).catch(()=>null),
       getAccountRecovery(root),previousGameVersion(root),readSettings()
     ]);
-    let db=local, previousDB=backup;
+    let manifest=local, db=local?.version??null, previousDB=backup;
     const messages=[];
     let changedDB=false, changedTool=false;
     if(!smoke && (check || (trigger && settings[trigger]))){
       try {
         if(trigger && settings.gameData){
-          const result=await syncIfNewer(root,request);
+          const result=await syncIfNewer(root,request,game.installed,onProgress);
           online=result.online;
           changedDB=result.changed;
+          dbNotice=result.notice||'';
           if(changedDB){
-            previousDB=db;
-            db=online;
-            messages.push('게임 DB '+online+' 갱신 완료');
+            previousDB=await previousGameVersion(root);
+            manifest=await currentGameManifest(root);
+            db=manifest.version;
+            messages.push('게임 DB '+db+' 갱신 완료');
           }
-        } else online=await onlineVersion(request);
-      } catch {
+        } else {
+          const plan=await discoverGameSources(request,game.installed);
+          online=plan.version;
+          dbNotice=plan.notice||(plan.enka?.version===null && plan.enka.commit!==manifest?.sources?.enka?.commit?
+            'Enka 버전 미표기 · 갱신 시 실제 항목을 대조합니다.':'');
+        }
+        if(dbNotice)messages.push(dbNotice);
+      } catch(error) {
         online='조회 실패';
-        messages.push(db?'게임 DB 확인 또는 갱신 실패 · 기존 자료 유지':'게임 DB를 받지 못했습니다.');
+        dbNotice='게임 DB 갱신 실패 · '+gameDataFailure(error)+(db?' · 기존 자료 유지':'');
+        messages.push(dbNotice);
       }
       const target=game.installed||db;
       let collector='조회 실패';
@@ -111,10 +121,27 @@ export function updateService(root,vault,smoke=false,request=fetch) {
     }
     if (!tools.offer || !supports(tools.offer,game.installed||db) ||
         (tools.offer.experimental && !settings.experimental)) tools.offer=null;
-    return {...game,...state,...tools,db,previousDB,recovery,online,note,settings,...result};
+    const dbSource=manifest ? {
+      provider:manifest.provider||'StarRailRes', primary:manifest.sources?.primary?.version??db,
+      verified:manifest.sources?.enka?.version??null, excludedSets:manifest.excludedSets??[],
+    } : null;
+    return {...game,...state,...tools,db,dbSource,dbNotice,previousDB,recovery,online,note,settings,...result};
   }
   return {
     status,
+    async syncGame(){
+      const {installed}=await detectGame(root);
+      try {
+        const result=await syncGameData(root,onProgress,request,installed);
+        online=result.online;
+        dbNotice=result.notice||'';
+        return result;
+      } catch(error) {
+        online='조회 실패';
+        dbNotice='게임 DB 갱신 실패 · '+gameDataFailure(error);
+        throw Error(dbNotice,{cause:error});
+      }
+    },
     async automatic(trigger){
       if(!['startup','beforeCollect'].includes(trigger)) throw Error('지원하지 않는 자동 확인 시점입니다.');
       return status(false,trigger);
@@ -129,7 +156,7 @@ export function updateService(root,vault,smoke=false,request=fetch) {
         case 'settings': await saveSettings(value); note='업데이트 설정 저장 완료'; break;
         case 'folder': await chooseGame(root,value); break;
         case 'auto': await chooseGame(root,null); break;
-        case 'restoreDB': await restore('gameData',()=>restoreGameData(root)); break;
+        case 'restoreDB': await restore('gameData',()=>restoreGameData(root)); dbNotice=''; break;
         case 'restoreAccount': await restoreAccountBackup(root); break;
         case 'install':
           if(!value || (await status()).offer?.sha256!==value) throw Error('호환성 정보를 다시 확인하세요.');

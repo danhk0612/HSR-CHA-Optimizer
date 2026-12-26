@@ -1,6 +1,7 @@
 import { PassThrough } from 'node:stream';
 import { monitorState, lastLog, diagnostics } from '../src/collection-diagnostics.mjs';
 import test from 'node:test';
+import { gameSource } from './game-fixture.mjs';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createHash } from 'node:crypto';
@@ -17,8 +18,7 @@ const snapshot = { source:'reliquary_archiver', version:4, build:'0.20.0', metad
 async function setup(t) {
   const root = await mkdtemp(join(tmpdir(),'한글 수집-'));
   t.after(()=>rm(root,{ recursive:true, force:true, maxRetries:3 }));
-  await syncGameData(root,()=>{},async url=>({ ok:true, text:async()=>url.endsWith('info.json')?
-    '{"version":"4.7.0","folder":"index_min"}':'{}' }));
+  await syncGameData(root,()=>{},gameSource('4.7.0'));
   return root;
 }
 test('download fails closed, rejects modified bytes and reuses verified tool', async t=>{

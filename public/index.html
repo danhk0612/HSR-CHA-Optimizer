@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HSR-CHA-Optimizer 0.4.1 · 계정 자료</title>
+<title>HSR-CHA-Optimizer 0.4.2 · 계정 자료</title>
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -174,11 +174,12 @@ article{word-break:keep-all;margin:auto;width:min(510px,90vw);padding:20px}
  <div class="line"><span class="grow"></span><button id="warpDismiss">취소</button><button id="warpGo" class="primary">기록을 열었습니다</button></div>
 </dialog>
 <dialog id="versionDialog" aria-labelledby="versionTitle">
- <div class="line"><h2 id="versionTitle" class="grow">버전과 복원</h2><small>Optimizer 0.4.1</small></div>
+ <div class="line"><h2 id="versionTitle" class="grow">버전과 복원</h2><small>Optimizer 0.4.2</small></div>
  <div id="versionMessage" role="status"></div>
  <div class="versionGrid">
   <span>설치된 게임</span><strong id="installedVersion"></strong>
   <span>게임 자료 DB</span><strong id="dbVersion"></strong>
+  <span>자료 출처</span><strong id="dbSource"></strong>
   <span>계정 수집기</span><strong id="toolVersion"></strong>
   <span>최근 계정 자료</span><strong id="snapshotVersion"></strong>
  </div>
@@ -872,20 +873,30 @@ function showVersions(v,message=''){
   for(const option of $('autoOptions').elements)option.checked=v.settings[option.name]===true;
   $('installedVersion').textContent=(v.installed||'미확인')+' · '+v.source;
   $('dbVersion').textContent=(v.db||'없음')+' · 온라인 '+(v.online||'미확인');
+  const dbSource=v.dbSource;
+  const converted=dbSource?.provider==='TurnBasedGameData';
+  $('dbSource').textContent=!dbSource?'자료 없음':converted?
+    'TurnBasedGameData · Enka '+(dbSource.verified||'버전 미표기, 항목')+' 대조 완료':'StarRailRes';
   $('toolVersion').textContent=v.current.version+' · 지원 '+v.current.supportedGameVersions.map(x=>x+'.x').join(', ');
   const {backup,partial,gameVersion}=v.recovery;
-  $('snapshotVersion').textContent=accountState.accountReady?date(accountState.importedAt)+' · 저장 당시 DB '+(gameVersion||'미확인'):'보관된 계정 없음';
-  $('versionMessage').textContent=[message,...v.warnings].filter(Boolean).join('\n')||'설치 게임과 DB가 일치하고 수집기 지원 범위에 포함됩니다.';
-  $('versionMessage').classList.toggle('warn',!!v.warnings.length);
+  $('snapshotVersion').textContent=!accountState?'상태 확인 불가':accountState.accountReady?
+    date(accountState.importedAt)+' · 저장 당시 DB '+(gameVersion||'미확인'):'보관된 계정 없음';
+  $('versionMessage').textContent=[...new Set([message,v.dbNotice,...v.warnings].filter(Boolean))].join('\n')||'설치 게임과 DB가 일치하고 수집기 지원 범위에 포함됩니다.';
+  $('versionMessage').classList.toggle('warn',!!v.warnings.length||!!v.dbNotice||message.includes('실패'));
   $('toolStatus').textContent=v.note+(v.offer?' · '+v.offer.version+(v.offer.experimental?' (실험적)':'')+(v.offer.lineups?' (편성 포함)':''):'');
   $('installTool').hidden=!v.offer;
   $('restoreTool').hidden=!v.previous;
   $('restoreTool').textContent='이전 수집기 복원 '+(v.previous?.version||'');
   $('resetTool').hidden=!v.broken&&!v.previous;
   const names={'characters.json':'캐릭터','light_cones.json':'광추','relics.json':'유물','items.json':'재료'};
-  const changes=(accountState.gameChanges?.tables||[]).filter(r=>names[r.filename]).map(r=>names[r.filename]+' +'+r.added+' / 수정 '+r.modified);
+  const changes=(accountState?.gameChanges?.tables||[]).filter(r=>names[r.filename]).map(r=>
+    names[r.filename]+(r.status==='baseline'?' '+r.currentCount+'개':' +'+r.added+' / 수정 '+r.modified));
   const unresolved=GROUPS.map(g=>g.label+' '+(catalog?.unresolvedCounts?.[g.id]||0));
-  $('dbSummary').textContent=(changes.join(' · ')||'변경 기록 없음')+'\n미등록 수량 · '+unresolved.join(' · ');
+  $('dbSummary').textContent=[
+    converted?'기준 자료 StarRailRes '+dbSource.primary+' · 한국어 표 20종 변환':'',
+    dbSource?.excludedSets?.length?'효과 미확인으로 제외한 유물 세트 ID '+dbSource.excludedSets.join(', '):'',
+    changes.join(' · ')||'변경 기록 없음',catalog?'미등록 수량 · '+unresolved.join(' · '):'미등록 수량은 계정 자료를 불러오면 확인할 수 있습니다.',
+  ].filter(Boolean).join('\n');
   const amounts=x=>['캐릭터','광추','유물','재료'].map((name,i)=>name+' '+(x.counts[['characters','light_cones','relics','materials'][i]]??'누락')).join(' · ');
   $('backupSummary').textContent='이전 DB '+(v.previousDB||'없음')+'\n계정 백업 '+(backup?date(backup.importedAt)+' · '+amounts(backup):'없음')+
     '\n최근 격리 자료 '+(partial?date(partial.savedAt)+'\n'+partial.reason+'\n'+amounts(partial):'없음');
@@ -971,11 +982,16 @@ async function sync(){
   $('progress').querySelector('h2').textContent='게임 자료 갱신';
   $('step').textContent='게임 자료를 내려받는 중…';$('cancel').hidden=true;$('progress').showModal();
   let message;
-  try{await desktop.syncGame();await loadAccount();message='게임 자료 갱신 완료';}
-  catch(e){message='게임 자료 갱신 실패 · '+friendly(e);}
+  try{
+    const result=await desktop.syncGame();
+    message='게임 DB '+result.version+' · '+(result.status==='unchanged'?'내용 변경 없음':'갱신 완료');
+    try{await loadAccount();}
+    catch{message+=' · 계정 화면 새로고침 실패';}
+  }
+  catch(e){message=friendly(e);}
   finally{$('progress').close();$('begin').disabled=false;}
   notify(message);
-  await versions(true,message);
+  await versions(false,message);
 }
 function confirmChange(){
   return ![...selections.values(),...Array.from(views.values(),v=>v.selected)].some(v=>v.size)||
@@ -1021,7 +1037,7 @@ if(desktop){
     $('logDialog').showModal();
   };
   desktop.onProgress(text=>$('step').textContent=text);
-  desktop.onSyncProgress(p=>$('step').textContent='게임 자료 준비 중 '+p.done+' / '+p.total+' · '+p.filename);
+  desktop.onSyncProgress(p=>$('step').textContent=p.phase||'게임 자료 준비 중 '+p.done+' / '+p.total+' · '+p.filename);
   $('warpRefresh').onclick=()=>$('warpStart').showModal();
   $('warpDismiss').onclick=()=>$('warpStart').close();
   $('warpGo').onclick=async()=>{
@@ -1054,7 +1070,10 @@ $('clearSelections').onclick=()=>{
   renderExportSummary();
 };
 document.addEventListener('click',e=>{
-  for(const d of document.querySelectorAll('details[open]'))if(!d.contains(e.target)||e.target.closest('.menu button'))d.open=false;
+  for(const d of document.querySelectorAll('details[open]')){
+    if(d.closest('#versionDialog'))continue;
+    if(!d.contains(e.target)||e.target.closest('.menu button'))d.open=false;
+  }
 });
 $('preview').onclose=()=>$('previewExport').focus();
 $('closePreview').onclick=()=>$('preview').close();
@@ -1197,5 +1216,5 @@ function renderEditor(selected){
 try{
   if(desktop)await automatic('startup');
   await loadAccount();
-}catch(e){notify(friendly(e));}
+}catch(e){$('more').hidden=!desktop;notify(friendly(e));}
 </script></body></html>

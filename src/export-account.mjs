@@ -58,7 +58,7 @@ if (jsonOutput) {
     ['원본 매칭 실패 ID', report.unmatchedGameIds],
   ];
   const title = '# 스타레일 개인 계정 육성 데이터';
-  const head = title + '\n\n출처: ' + report.metadata.accountSource + ' + StarRailRes\n\n';
+  const head = title + '\n\n출처: ' + report.metadata.accountSource + ' + ' + report.metadata.gameSource + '\n\n';
   const markdown = head + '## 출처 및 버전\n\n\`\`\`json\n'
     + JSON.stringify(report.metadata, null, 2) + '\n\`\`\`\n\n'
     + sections.map(([name, data]) =>

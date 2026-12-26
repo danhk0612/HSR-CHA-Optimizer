@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { gameSource } from './game-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, writeFile, rm, mkdir } from 'node:fs/promises';
@@ -32,8 +33,7 @@ test('installed game version, manual selection, invalid folder and mismatches',a
 });
 test('explicit force allows only a version mismatch, not a modified executable',async t=>{
   const root=await setup(t);
-  await syncGameData(root,()=>{},async url=>({ok:true,text:async()=>url.endsWith('info.json')?
-    '{"version":"4.8.0","folder":"index_min"}':'{}'}));
+  await syncGameData(root,()=>{},gameSource('4.8.0'));
   const attempt=options=>collect(root,()=>{},new AbortController().signal,{
     prepare:async()=>{throw Error('mock prepared');},run(){throw Error('never');},...options});
   await assert.rejects(attempt({}),/강제 갱신/);
